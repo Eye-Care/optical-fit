@@ -14,7 +14,18 @@ export const translations = {
     soon:"Soon", dispensingWorkspace:"Dispensing workspace", mainNavigation:"Main navigation", homeLabel:"Optical Fit home", skipToContent:"Skip to content",
     switchLanguage:"Switch language", switchToDark:"Switch to dark theme", switchToLight:"Switch to light theme", openMenu:"Open menu", closeMenu:"Close menu",
     searchFramesLabel:"Search frames", filterShapeLabel:"Filter by frame shape", sortFramesLabel:"Sort frames", unitMm:"mm",
-    dbUnavailable:"Local database is unavailable in this browser."
+    dbUnavailable:"Local database is unavailable in this browser.",
+    exportFrames:"Export", importFrames:"Import", exportDone:"Exported {count}.", exportEmpty:"There are no frames to export.",
+    importTitle:"Import frames", importFileInvalid:"That file is not valid JSON.", importFileIncompatible:"This file was not created by Optical Fit, or its version is not supported.", importFileEmpty:"That file contains no frames.",
+    importPreviewMessage:"Review before importing. Nothing is changed until you confirm.", importNewCount:"New frames to add: {count}", importDuplicateCount:"Skipped duplicates: {count}", importInvalidCount:"Skipped invalid records: {count}",
+    importConfirm:"Import", importDone:"Imported {count}.", importNone:"Nothing was imported.", importBackupNote:"A restore point of your current frames was saved on this device first.",
+    deleteFrameTitle:"Delete frame", deleteFrameMessage:"{code} will be removed from your inventory. This cannot be undone.",
+    discardTitle:"Discard changes?", discardMessage:"This frame has unsaved changes. Leaving now will discard them.", discardChanges:"Discard", keepEditing:"Keep editing", close:"Close",
+    lensHeight:"Lens height",
+    edBelowMinimum:"ED ({value} mm) is smaller than the larger of A and B. Check the measurement.",
+    edAboveDiagonal:"ED ({value} mm) is larger than the A/B diagonal. ED cannot exceed that diagonal.",
+    edSourceMissing:"Record how this ED was measured.",
+    frameCount_zero:"frames", frameCount_one:"frame", frameCount_two:"frames", frameCount_few:"frames", frameCount_many:"frames", frameCount_other:"frames"
 
   },
   ar: {
@@ -32,7 +43,18 @@ export const translations = {
     soon:"قريباً", dispensingWorkspace:"مساحة عمل النظارات", mainNavigation:"التنقل الرئيسي", homeLabel:"الصفحة الرئيسية لـ Optical Fit", skipToContent:"الانتقال إلى المحتوى",
     switchLanguage:"تغيير اللغة", switchToDark:"التبديل إلى المظهر الداكن", switchToLight:"التبديل إلى المظهر الفاتح", openMenu:"فتح القائمة", closeMenu:"إغلاق القائمة",
     searchFramesLabel:"البحث في الإطارات", filterShapeLabel:"التصفية حسب شكل الإطار", sortFramesLabel:"ترتيب الإطارات", unitMm:"مم",
-    dbUnavailable:"قاعدة البيانات المحلية غير متاحة في هذا المتصفح."
+    dbUnavailable:"قاعدة البيانات المحلية غير متاحة في هذا المتصفح.",
+    exportFrames:"تصدير", importFrames:"استيراد", exportDone:"تم تصدير {count}.", exportEmpty:"لا توجد إطارات للتصدير.",
+    importTitle:"استيراد الإطارات", importFileInvalid:"هذا الملف ليس JSON صالحاً.", importFileIncompatible:"هذا الملف ليس من إنشاء Optical Fit أو أن إصداره غير مدعوم.", importFileEmpty:"لا يحتوي هذا الملف على إطارات.",
+    importPreviewMessage:"راجع المحتوى قبل الاستيراد. لن يتم تغيير أي شيء حتى تؤكد.", importNewCount:"إطارات جديدة ستُضاف: {count}", importDuplicateCount:"تم تجاهل المكرر: {count}", importInvalidCount:"تم تجاهل سجلات غير صالحة: {count}",
+    importConfirm:"استيراد", importDone:"تم استيراد {count}.", importNone:"لم يتم استيراد أي شيء.", importBackupNote:"تم حفظ نقطة استعادة لإطاراتك الحالية على هذا الجهاز أولاً.",
+    deleteFrameTitle:"حذف الإطار", deleteFrameMessage:"سيتم حذف {code} من المخزون. لا يمكن التراجع عن ذلك.",
+    discardTitle:"تجاهل التغييرات؟", discardMessage:"توجد تغييرات غير محفوظة في هذا الإطار. المغادرة الآن ستؤدي إلى فقدانها.", discardChanges:"تجاهل", keepEditing:"متابعة التعديل", close:"إغلاق",
+    lensHeight:"ارتفاع العدسة",
+    edBelowMinimum:"قيمة ED ({value} مم) أصغر من البعد الأكبر بين A و B. يرجى التحقق من القياس.",
+    edAboveDiagonal:"قيمة ED ({value} مم) أكبر من قطر A/B. لا يمكن أن يتجاوز ED ذلك القطر.",
+    edSourceMissing:"سجّل كيفية قياس ED.",
+    frameCount_zero:"لا توجد إطارات", frameCount_one:"إطار واحد", frameCount_two:"إطاران", frameCount_few:"إطارات", frameCount_many:"إطارًا", frameCount_other:"إطار"
 
   }
 };

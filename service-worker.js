@@ -1,4 +1,4 @@
-const CACHE_NAME = "optical-fit-shell-v4";
+const CACHE_NAME = "optical-fit-shell-v5";
 const APP_SHELL = [
   "./", "./index.html", "./manifest.json",
   "./assets/css/app.css", "./assets/js/app.js", "./assets/js/database.js",

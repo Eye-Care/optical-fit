@@ -1,4 +1,4 @@
-import { openDatabase, countRecords, saveSetting, getSetting } from "./database.js";
+import { openDatabase, countRecords, getAllRecords, putRecord, addRecord, addRecords, deleteRecord, addBackup, saveSetting, getSetting } from "./database.js";
 import { translations } from "./i18n.js";
 
 const $ = selector => document.querySelector(selector);
@@ -6,6 +6,9 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const on = (selector, event, handler) => { const el = $(selector); if (el) el.addEventListener(event, handler); return el; };
 const setText = (selector, value) => { const el = $(selector); if (el) el.textContent = value; };
 const setHidden = (selector, hidden) => { const el = $(selector); if (el) el.hidden = hidden; };
+const debounce = (fn, wait = 150) => { let timer = null; return (...args) => { window.clearTimeout(timer); timer = window.setTimeout(() => fn(...args), wait); }; };
+const normalizeCode = value => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+const formatMeasure = value => (Number.isFinite(Number(value)) && value !== null && value !== "" ? String(Number(value)) : "—");
 let language = "en", theme = "light", editingId = null, cachedFrames = [], currentPage = "dashboard";
 let stats = { frames: 0, customers: 0, assessments: 0, materials: 0 };
 const LANGUAGES = ["en", "ar"], THEMES = ["light", "dark"];
@@ -153,33 +156,28 @@ function showPage(page) {
   if (sidebarIsOpen()) setSidebarOpen(false);
   focusPageHeading();
 }
-async function getAllFrames() {
-  const db = await openDatabase();
-  return new Promise((resolve,reject) => {
-    const tx = db.transaction("frames","readonly"), req = tx.objectStore("frames").getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-    tx.oncomplete = () => db.close();
-  });
+let framesLoaded = false;
+async function loadFrames(force = false) {
+  if (framesLoaded && !force) return cachedFrames;
+  cachedFrames = await getAllRecords("frames");
+  framesLoaded = true;
+  return cachedFrames;
 }
-async function putFrame(frame) {
-  const db = await openDatabase();
-  return new Promise((resolve,reject) => {
-    const tx = db.transaction("frames","readwrite");
-    const req = tx.objectStore("frames").put(frame);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    tx.oncomplete = () => db.close();
-  });
+function rememberFrame(frame) {
+  const index = cachedFrames.findIndex(item => item.id === frame.id);
+  if (index >= 0) cachedFrames[index] = frame; else cachedFrames.push(frame);
+  framesLoaded = true;
 }
-async function deleteFrame(id) {
-  const db = await openDatabase();
-  return new Promise((resolve,reject) => {
-    const tx = db.transaction("frames","readwrite");
-    tx.objectStore("frames").delete(id);
-    tx.oncomplete = () => { db.close(); resolve(); };
-    tx.onerror = () => { db.close(); reject(tx.error); };
-  });
+function forgetFrame(id) {
+  cachedFrames = cachedFrames.filter(item => item.id !== id);
+  framesLoaded = true;
+}
+function uniqueCopyCode(code) {
+  const base = `${String(code).trim()}-COPY`;
+  const taken = new Set(cachedFrames.map(frame => normalizeCode(frame.code)));
+  let candidate = base, counter = 1;
+  while (taken.has(normalizeCode(candidate))) candidate = `${base}-${++counter}`;
+  return candidate;
 }
 async function updateCounts() {
   try {
@@ -191,7 +189,25 @@ async function updateCounts() {
   } catch (error) { console.error(error); }
 }
 function framePd(frame) { return Number(frame.a) + Number(frame.dbl); }
-function frameSize(frame) { return `${Number(frame.a)}□${Number(frame.dbl)}${frame.b ? `-${Number(frame.b)}` : ""}${frame.temple ? `–${Number(frame.temple)}` : ""}`; }
+function frameSize(frame) {
+  const width = Number(frame.a), bridge = Number(frame.dbl), temple = Number(frame.temple);
+  if (!Number.isFinite(width) || !Number.isFinite(bridge)) return "—";
+  const base = `${formatMeasure(width)}□${formatMeasure(bridge)}`;
+  return Number.isFinite(temple) && temple > 0 ? `${base}–${formatMeasure(temple)}` : base;
+}
+function frameCountParts(count) {
+  let category = "other";
+  try { category = new Intl.PluralRules(language).select(count); } catch (error) { category = count === 1 ? "one" : "other"; }
+  const key = `frameCount_${category}`;
+  const label = t(translations[language][key] ? key : "frameCount_other");
+  const bare = language === "ar" && ["zero", "one", "two"].includes(category);
+  return { count, label, showCount: !bare };
+}
+function frameCountLabel(count) { return frameCountParts(count).label; }
+function frameCountText(count) {
+  const parts = frameCountParts(count);
+  return parts.showCount ? `${parts.count} ${parts.label}` : parts.label;
+}
 function escapeHtml(value="") { return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])); }
 const SHAPE_KEYS = { round:"shapeRound", rectangle:"shapeRectangle", oval:"shapeOval", square:"shapeSquare", "cat-eye":"shapeCatEye", aviator:"shapeAviator", geometric:"shapeGeometric", other:"shapeOther" };
 function shapeLabel(value) { const key = SHAPE_KEYS[value]; return key ? t(key) : (value || "—"); }
@@ -200,25 +216,30 @@ function sourceLabel(source) {
   return map[source] || t("unknown");
 }
 async function renderFrames() {
-  if (!$("#framesTableBody")) return;
-  try { cachedFrames = await getAllFrames(); } catch(e) { console.error(e); return; }
+  const tableBody = $("#framesTableBody");
+  if (!tableBody) return;
+  try { await loadFrames(); } catch (error) { console.error(error); toast(t("dbUnavailable")); return; }
   const query = ($("#frameSearch")?.value || "").trim().toLowerCase();
   const shape = $("#shapeFilter")?.value || "";
   const sort = $("#sortFrames")?.value || "newest";
-  let rows = cachedFrames.filter(f => (!shape || f.shape === shape) && (!query || [f.code,f.brand,f.model,f.color,frameSize(f)].join(" ").toLowerCase().includes(query)));
+  let rows = cachedFrames.filter(f => (!shape || f.shape === shape) && (!query || [f.code,f.brand,f.model,f.color,frameSize(f),f.temple,f.b,f.ed,shapeLabel(f.shape)].join(" ").toLowerCase().includes(query)));
   if (sort === "code") rows.sort((a,b) => a.code.localeCompare(b.code));
   else if (sort === "pd") rows.sort((a,b) => framePd(a)-framePd(b));
   else rows.sort((a,b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
   const results = $("#frameResults");
-  if (results) results.innerHTML = `<bdi>${rows.length}</bdi> ${escapeHtml(t("frameSavedCount"))}`;
+  if (results) {
+    const parts = frameCountParts(rows.length);
+    results.innerHTML = parts.showCount
+      ? `<bdi>${parts.count}</bdi> ${escapeHtml(parts.label)}`
+      : escapeHtml(parts.label);
+  }
   $("#framesTableWrap")?.classList.toggle("is-empty", rows.length === 0);
   setHidden("#emptyFrames", rows.length !== 0);
-  const tableBody = $("#framesTableBody");
-  if (tableBody) tableBody.innerHTML = rows.map(f => `<tr>
+  tableBody.innerHTML = rows.map(f => `<tr>
     <td><span class="frame-code">${escapeHtml(f.code)}</span></td>
     <td>${escapeHtml([f.brand,f.model].filter(Boolean).join(" / ") || "—")}<span class="sub-cell">${escapeHtml(f.color || "")}</span></td>
-    <td><span dir="ltr">${escapeHtml(frameSize(f))}</span></td><td><span dir="ltr">${framePd(f).toFixed(1)} mm</span></td>
-    <td><span dir="ltr">${f.ed ? `${Number(f.ed).toFixed(1)} mm` : "—"}</span><span class="sub-cell"><span class="source-tag ${["traced","manufacturer","manual-measurement"].includes(f.edSource) ? "confirmed" : ""}">${escapeHtml(sourceLabel(f.edSource))}</span></span></td>
+    <td><span dir="ltr">${escapeHtml(frameSize(f))}</span>${f.b ? `<span class="sub-cell">${escapeHtml(t("lensHeight"))}: <span dir="ltr">${escapeHtml(formatMeasure(f.b))} ${escapeHtml(t("unitMm"))}</span></span>` : ""}</td><td><span dir="ltr">${framePd(f).toFixed(1)} ${escapeHtml(t("unitMm"))}</span></td>
+    <td><span dir="ltr">${f.ed ? `${Number(f.ed).toFixed(1)} ${escapeHtml(t("unitMm"))}` : "—"}</span><span class="sub-cell"><span class="source-tag ${["traced","manufacturer","manual-measurement"].includes(f.edSource) ? "confirmed" : ""}">${escapeHtml(sourceLabel(f.edSource))}</span></span></td>
     <td>${escapeHtml(shapeLabel(f.shape))}</td>
     <td><div class="table-actions"><button data-action="edit" data-id="${f.id}">${t("editFrame")}</button><button data-action="duplicate" data-id="${f.id}">${t("duplicate")}</button><button data-action="delete" data-id="${f.id}">${t("delete")}</button></div></td>
   </tr>`).join("");
@@ -227,9 +248,7 @@ async function renderFrames() {
 async function openFrameForm(frame=null) {
   const form = $("#frameForm");
   if (!form) { toast(t("pageComing")); return; }
-  if (!cachedFrames.length) {
-    try { cachedFrames = await getAllFrames(); } catch (error) { console.warn("Frames could not be loaded:", error); }
-  }
+  try { await loadFrames(); } catch (error) { console.warn("Frames could not be loaded:", error); }
   editingId = frame?.id ?? null;
   form.reset();
   if (frame) {
@@ -242,6 +261,7 @@ async function openFrameForm(frame=null) {
     if (form.elements.edSource) form.elements.edSource.value = "not-entered";
   }
   updateGeometryPreview();
+  formBaseline = snapshotForm();
   currentPage = "frame-form";
   updatePageHeading();
   showPage("frame-form");
@@ -253,32 +273,73 @@ function updateGeometryPreview() {
   const pdOutput = $("#framePdOutput"), diagonalOutput = $("#diagonalOutput");
   if (pdOutput) pdOutput.value = a > 0 && dbl > 0 ? (a+dbl).toFixed(1) : "";
   if (diagonalOutput) diagonalOutput.value = a > 0 && b > 0 ? Math.hypot(a,b).toFixed(1) : "";
+  renderEdGuidance();
 }
 async function handleFrameSubmit(event) {
   event.preventDefault();
-  const form = event.currentTarget, data = Object.fromEntries(new FormData(form).entries());
-  for (const key of ["a","b","dbl","temple","ed","price","quantity"]) data[key] = data[key] === "" ? null : Number(data[key]);
-  if (!data.code?.trim() || !(data.a > 0) || !(data.b > 0) || !(data.dbl > 0)) { toast(t("requiredFields")); return; }
-  if ([data.a,data.b,data.dbl].some(v => !Number.isFinite(v) || v <= 0)) { toast(t("invalidDimensions")); return; }
-  const duplicate = cachedFrames.find(f => f.code.toLowerCase() === data.code.trim().toLowerCase() && f.id !== editingId);
+  const form = event.currentTarget;
+  const data = readFrameForm(form);
+  if (!data.code) { toast(t("requiredFields")); form.elements.code?.focus(); return; }
+  if (!data.shape || !data.mounting) { toast(t("requiredFields")); return; }
+  if (invalidMeasurements(data).length) { toast(t("invalidDimensions")); return; }
+  if (data.quantity !== null && (!Number.isInteger(data.quantity) || data.quantity < 0)) data.quantity = null;
+  if (data.price !== null && (!Number.isFinite(data.price) || data.price < 0)) data.price = null;
+  const duplicate = cachedFrames.find(frame => normalizeCode(frame.code) === normalizeCode(data.code) && frame.id !== editingId);
   if (duplicate) { toast(t("codeExists")); return; }
-  data.code = data.code.trim(); data.createdAt = editingId ? cachedFrames.find(f=>f.id===editingId)?.createdAt : new Date().toISOString(); data.updatedAt = new Date().toISOString();
-  if (editingId) data.id = editingId;
-  try { await putFrame(data); } catch (error) { console.error(error); toast(t("saveFailed")); return; }
+  const now = new Date().toISOString();
+  data.updatedAt = now;
+  try {
+    if (editingId) {
+      const existing = cachedFrames.find(frame => frame.id === editingId);
+      data.id = editingId;
+      data.createdAt = existing?.createdAt ?? now;
+      await putRecord("frames", data);
+      rememberFrame({ ...data });
+    } else {
+      data.createdAt = now;
+      const id = await addRecord("frames", data);
+      rememberFrame({ ...data, id });
+    }
+  } catch (error) { console.error(error); toast(t("saveFailed")); return; }
   toast(editingId ? t("updatedFrame") : t("savedFrame"));
-  editingId = null; await renderFrames(); showPage("frames");
+  editingId = null;
+  formBaseline = null;
+  await renderFrames();
+  showPage("frames");
 }
 async function handleTableAction(event) {
   const button = event.target.closest("button[data-action]"); if (!button) return;
-  const id = Number(button.dataset.id), frame = cachedFrames.find(f=>f.id===id); if (!frame) return;
-  if (button.dataset.action === "edit") openFrameForm(frame);
+  const id = Number(button.dataset.id), frame = cachedFrames.find(item => item.id === id); if (!frame) return;
+  if (button.dataset.action === "edit") { openFrameForm(frame); return; }
   if (button.dataset.action === "duplicate") {
-    const copy = {...frame}; delete copy.id; copy.code = `${frame.code}-COPY`; copy.createdAt = new Date().toISOString(); copy.updatedAt = copy.createdAt;
-    if (cachedFrames.some(f=>f.code.toLowerCase()===copy.code.toLowerCase())) copy.code = `${frame.code}-COPY-${Date.now().toString().slice(-4)}`;
-    try { await putFrame(copy); toast(t("duplicateFrame")); await renderFrames(); } catch (error) { console.error(error); toast(t("saveFailed")); }
+    const copy = { ...frame };
+    delete copy.id;
+    copy.code = uniqueCopyCode(frame.code);
+    copy.createdAt = new Date().toISOString();
+    copy.updatedAt = copy.createdAt;
+    try {
+      const newId = await addRecord("frames", copy);
+      rememberFrame({ ...copy, id: newId });
+      toast(t("duplicateFrame"));
+      await renderFrames();
+    } catch (error) { console.error(error); toast(t("saveFailed")); }
+    return;
   }
-  if (button.dataset.action === "delete" && confirm(t("confirmDelete"))) {
-    try { await deleteFrame(id); toast(t("deletedFrame")); await renderFrames(); } catch (error) { console.error(error); toast(t("saveFailed")); }
+  if (button.dataset.action === "delete") {
+    const confirmed = await openDialog({
+      title: t("deleteFrameTitle"),
+      message: fmt("deleteFrameMessage", { code: frame.code }),
+      confirmText: t("delete"),
+      cancelText: t("cancel"),
+      tone: "danger"
+    });
+    if (!confirmed) return;
+    try {
+      await deleteRecord("frames", id);
+      forgetFrame(id);
+      toast(t("deletedFrame"));
+      await renderFrames();
+    } catch (error) { console.error(error); toast(t("saveFailed")); }
   }
 }
 async function loadPreferences() {
@@ -297,6 +358,221 @@ async function persist(key, value) {
   try { await saveSetting(key, value); }
   catch (error) { console.warn(`Preference "${key}" could not be saved:`, error); }
 }
+let formBaseline = null;
+let dialogSettle = null;
+let dialogReturnFocus = null;
+const fmt = (key, params = {}) => Object.entries(params).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), t(key));
+const TEXT_FIELDS = ["code","brand","model","color","material","supplier","notes"];
+const NUMBER_FIELDS = ["a","b","dbl","temple","ed","price","quantity"];
+const MEASUREMENT_LIMITS = { a: [1, 100], b: [1, 100], dbl: [1, 40], temple: [1, 250], ed: [1, 120] };
+const IMPORT_FORMAT_VERSION = 1;
+
+function readFrameForm(form) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  TEXT_FIELDS.forEach(key => { data[key] = String(data[key] ?? "").trim(); });
+  NUMBER_FIELDS.forEach(key => {
+    const raw = String(data[key] ?? "").trim();
+    data[key] = raw === "" ? null : Number(raw);
+  });
+  return data;
+}
+function invalidMeasurements(data) {
+  return Object.entries(MEASUREMENT_LIMITS).filter(([key, [min, max]]) => {
+    const value = data[key];
+    if (value === null || value === undefined) return key === "a" || key === "b" || key === "dbl";
+    return !Number.isFinite(value) || value < min || value > max;
+  }).map(([key]) => key);
+}
+function assessEd({ a, b, ed }) {
+  const value = Number(ed);
+  if (!(value > 0) || !(a > 0) || !(b > 0)) return { level: "none" };
+  const diagonal = Math.hypot(a, b);
+  const minimum = Math.max(a, b);
+  const tolerance = 0.5;
+  if (value < minimum - tolerance) return { level: "warn", key: "edBelowMinimum", reference: minimum };
+  if (value > diagonal + tolerance) return { level: "warn", key: "edAboveDiagonal", reference: diagonal };
+  return { level: "ok" };
+}
+function renderEdGuidance() {
+  const warning = $("#edWarning"), form = $("#frameForm");
+  if (!warning || !form) return;
+  const a = Number(form.elements.a?.value), b = Number(form.elements.b?.value), ed = Number(form.elements.ed?.value);
+  const source = form.elements.edSource?.value ?? "not-entered";
+  const messages = [];
+  const assessment = assessEd({ a, b, ed });
+  if (assessment.level === "warn") messages.push(fmt(assessment.key, { value: assessment.reference.toFixed(1) }));
+  if (ed > 0 && source === "not-entered") messages.push(t("edSourceMissing"));
+  warning.hidden = messages.length === 0;
+  warning.textContent = messages.join(" ");
+}
+function snapshotForm() {
+  const form = $("#frameForm");
+  if (!form) return null;
+  return JSON.stringify([...new FormData(form).entries()].map(([key, value]) => [key, String(value).trim()]));
+}
+function formIsDirty() {
+  return currentPage === "frame-form" && formBaseline !== null && snapshotForm() !== formBaseline;
+}
+function trapFocus(event, container) {
+  if (!container) return;
+  const focusable = [...container.querySelectorAll("button:not([hidden]), [href], input, select, textarea")]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+}
+function openDialog({ title, message = "", details = [], confirmText = "", cancelText = "", tone = "primary", cancelHidden = false }) {
+  const backdrop = $("#dialogBackdrop");
+  if (!backdrop) return Promise.resolve(false);
+  setText("#dialogTitle", title);
+  setText("#dialogMessage", message);
+  const list = $("#dialogDetails");
+  if (list) {
+    list.innerHTML = details.map(item => `<li>${escapeHtml(item)}</li>`).join("");
+    list.hidden = details.length === 0;
+  }
+  const confirmButton = $("#dialogConfirm"), cancelButton = $("#dialogCancel");
+  if (confirmButton) {
+    confirmButton.textContent = confirmText || t("close");
+    confirmButton.className = `primary-button${tone === "danger" ? " danger-button" : ""}`;
+  }
+  if (cancelButton) { cancelButton.textContent = cancelText || t("cancel"); cancelButton.hidden = cancelHidden; }
+  dialogReturnFocus = document.activeElement;
+  backdrop.hidden = false;
+  document.documentElement.classList.add("dialog-open");
+  const preferred = !cancelHidden && cancelButton ? cancelButton : confirmButton;
+  if (preferred) preferred.focus();
+  return new Promise(resolve => {
+    dialogSettle = result => {
+      dialogSettle = null;
+      backdrop.hidden = true;
+      document.documentElement.classList.remove("dialog-open");
+      if (dialogReturnFocus && typeof dialogReturnFocus.focus === "function") dialogReturnFocus.focus();
+      dialogReturnFocus = null;
+      resolve(result);
+    };
+  });
+}
+async function navigate(page) {
+  if (formIsDirty()) {
+    const discard = await openDialog({
+      title: t("discardTitle"),
+      message: t("discardMessage"),
+      confirmText: t("discardChanges"),
+      cancelText: t("keepEditing"),
+      tone: "danger"
+    });
+    if (!discard) return;
+    formBaseline = null;
+  }
+  showPage(page);
+}
+async function exportFrames() {
+  let frames;
+  try { frames = await getAllRecords("frames"); }
+  catch (error) { console.error(error); toast(t("dbUnavailable")); return; }
+  if (!frames.length) { toast(t("exportEmpty")); return; }
+  const payload = {
+    app: "optical-fit",
+    kind: "frames",
+    formatVersion: IMPORT_FORMAT_VERSION,
+    exportedAt: new Date().toISOString(),
+    count: frames.length,
+    frames: frames.map(frame => ({ ...frame }))
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `optical-fit-frames-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(fmt("exportDone", { count: frameCountText(frames.length) }));
+}
+function validateImportedFrame(entry) {
+  if (!entry || typeof entry !== "object") return null;
+  const frame = { ...entry };
+  TEXT_FIELDS.forEach(key => { frame[key] = String(frame[key] ?? "").trim(); });
+  if (!frame.code) return null;
+  for (const key of NUMBER_FIELDS) {
+    const raw = frame[key];
+    if (raw === null || raw === undefined || raw === "") { frame[key] = null; continue; }
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return null;
+    frame[key] = value;
+  }
+  if (!(frame.a > 0) || !(frame.b > 0) || !(frame.dbl > 0)) return null;
+  if (invalidMeasurements(frame).length) return null;
+  if (!frame.shape) frame.shape = "other";
+  if (!frame.mounting) frame.mounting = "full-rim";
+  return frame;
+}
+async function importFramesFile(file) {
+  let parsed;
+  try { parsed = JSON.parse(await file.text()); }
+  catch (error) {
+    console.warn("Import file is not JSON:", error);
+    await openDialog({ title: t("importTitle"), message: t("importFileInvalid"), confirmText: t("close"), cancelHidden: true });
+    return;
+  }
+  const looksValid = parsed && parsed.app === "optical-fit" && parsed.kind === "frames"
+    && Number(parsed.formatVersion) === IMPORT_FORMAT_VERSION && Array.isArray(parsed.frames);
+  if (!looksValid) {
+    await openDialog({ title: t("importTitle"), message: t("importFileIncompatible"), confirmText: t("close"), cancelHidden: true });
+    return;
+  }
+  let existing;
+  try { existing = await getAllRecords("frames"); }
+  catch (error) { console.error(error); toast(t("dbUnavailable")); return; }
+  const knownCodes = new Set(existing.map(frame => normalizeCode(frame.code)));
+  const accepted = [];
+  let duplicates = 0, invalid = 0;
+  for (const entry of parsed.frames) {
+    const frame = validateImportedFrame(entry);
+    if (!frame) { invalid++; continue; }
+    const code = normalizeCode(frame.code);
+    if (knownCodes.has(code)) { duplicates++; continue; }
+    knownCodes.add(code);
+    accepted.push(frame);
+  }
+  if (!accepted.length && !duplicates && !invalid) {
+    await openDialog({ title: t("importTitle"), message: t("importFileEmpty"), confirmText: t("close"), cancelHidden: true });
+    return;
+  }
+  const confirmed = await openDialog({
+    title: t("importTitle"),
+    message: `${t("importPreviewMessage")} ${t("importBackupNote")}`,
+    details: [
+      fmt("importNewCount", { count: String(accepted.length) }),
+      fmt("importDuplicateCount", { count: String(duplicates) }),
+      fmt("importInvalidCount", { count: String(invalid) })
+    ],
+    confirmText: t("importConfirm"),
+    cancelText: t("cancel")
+  });
+  if (!confirmed) return;
+  if (!accepted.length) { toast(t("importNone")); return; }
+  const now = new Date().toISOString();
+  const prepared = accepted.map(frame => {
+    const copy = { ...frame };
+    if (copy.id !== undefined) copy.sourceId = copy.id;
+    delete copy.id;
+    copy.createdAt = copy.createdAt || now;
+    copy.updatedAt = now;
+    copy.importedAt = now;
+    return copy;
+  });
+  try {
+    await addBackup({ kind: "frames", reason: "before-import", count: existing.length, formatVersion: IMPORT_FORMAT_VERSION, frames: existing });
+    await addRecords("frames", prepared);
+  } catch (error) { console.error(error); toast(t("saveFailed")); return; }
+  framesLoaded = false;
+  await renderFrames();
+  toast(fmt("importDone", { count: frameCountText(prepared.length) }));
+}
 function bindEvents() {
   on("#languageButton", "click", async()=>{language=language==="en"?"ar":"en";applyLanguage();writePreferenceMirror();await persist("language",language);});
   on("#themeButton", "click", async()=>{theme=theme==="light"?"dark":"light";applyTheme();writePreferenceMirror();await persist("theme",theme);});
@@ -306,22 +582,43 @@ function bindEvents() {
     if (next) { const first = $("#sidebar .nav-item.active") || $("#sidebar .nav-item"); if (first) first.focus(); }
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && sidebarIsOpen()) setSidebarOpen(false, true);
+    if (event.key === "Escape") {
+      if (dialogSettle) { event.preventDefault(); dialogSettle(false); return; }
+      if (sidebarIsOpen()) setSidebarOpen(false, true);
+    }
+    if (event.key === "Tab" && dialogSettle) trapFocus(event, $("#dialogBackdrop .dialog"));
   });
   if (typeof MOBILE_QUERY.addEventListener === "function") MOBILE_QUERY.addEventListener("change", syncSidebarA11y);
   else if (typeof MOBILE_QUERY.addListener === "function") MOBILE_QUERY.addListener(syncSidebarA11y);
-  $$("[data-page]").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
+  $$("[data-page]").forEach(button=>button.addEventListener("click",()=>navigate(button.dataset.page)));
   on("#addFrameButton", "click",()=>openFrameForm());
   on("#emptyAddFrame", "click",()=>openFrameForm());
-  on("#backToFrames", "click",()=>showPage("frames"));
-  on("#cancelFrameForm", "click",()=>showPage("frames"));
+  on("#backToFrames", "click",()=>navigate("frames"));
+  on("#cancelFrameForm", "click",()=>navigate("frames"));
   on("#frameForm", "submit", handleFrameSubmit);
   const form = $("#frameForm");
-  if (form) ["a","b","dbl"].forEach(name => { const field = form.elements[name]; if (field) field.addEventListener("input", updateGeometryPreview); });
+  if (form) ["a","b","dbl","ed"].forEach(name => { const field = form.elements[name]; if (field) field.addEventListener("input", updateGeometryPreview); });
+  const edSourceField = form?.elements.edSource;
+  if (edSourceField) edSourceField.addEventListener("change", updateGeometryPreview);
   on("#framesTableBody", "click", handleTableAction);
-  on("#frameSearch", "input", renderFrames);
+  on("#frameSearch", "input", debounce(renderFrames, 150));
   on("#shapeFilter", "change", renderFrames);
   on("#sortFrames", "change", renderFrames);
+  on("#exportFrames", "click", () => exportFrames());
+  on("#importFrames", "click", () => $("#importFile")?.click());
+  on("#importFile", "change", async event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) await importFramesFile(file);
+  });
+  on("#dialogConfirm", "click", () => { if (dialogSettle) dialogSettle(true); });
+  on("#dialogCancel", "click", () => { if (dialogSettle) dialogSettle(false); });
+  on("#dialogBackdrop", "click", event => { if (dialogSettle && event.target === event.currentTarget) dialogSettle(false); });
+  window.addEventListener("beforeunload", event => {
+    if (!formIsDirty()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
 }
 async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
