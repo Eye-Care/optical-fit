@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Offline-first optical frame and prescription compatibility workspace.">
+  <title>Optical Fit</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Optical Fit home">
+        <span class="brand-mark">OF</span>
+        <span><strong>Optical Fit</strong><small>Dispensing workspace</small></span>
+      </a>
+      <div class="nav-label" data-i18n="workspace">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span data-i18n="dashboard">Dashboard</span></button>
+        <button class="nav-item" data-page="calculator"><span class="nav-icon">⌗</span><span data-i18n="calculator">Compatibility calculator</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="frames"><span class="nav-icon">◫</span><span data-i18n="frames">Frame inventory</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="materials"><span class="nav-icon">◈</span><span data-i18n="materials">Lens materials</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon">Soon</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="offline-card"><span class="status-dot"></span><div><strong data-i18n="offlineReady">Offline ready</strong><small data-i18n="localStorage">Your data stays on this device</small></div></div>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span><span data-i18n="settings">Settings</span></button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="menuButton" aria-label="Open menu">☰</button>
+        <div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-sep">/</span><strong id="pageTitle" data-i18n="dashboard">Dashboard</strong></div>
+        <div class="top-actions">
+          <span class="connection-pill"><span class="status-dot"></span><span data-i18n="offlineMode">Offline mode</span></span>
+          <button class="icon-button" id="languageButton" title="Switch language">ع</button>
+          <button class="icon-button theme-button" id="themeButton" title="Switch theme">☾</button>
+          <div class="avatar">OF</div>
+        </div>
+      </header>
+
+      <section class="page-content" id="pageContent">
+        <div class="welcome-row">
+          <div>
+            <div class="eyebrow" data-i18n="overview">OVERVIEW</div>
+            <h1 data-i18n="welcome">Good day. Let's find the right fit.</h1>
+            <p class="muted" data-i18n="welcomeSub">Your optical workspace is ready. Start by setting up your frame inventory.</p>
+          </div>
+          <div class="date-chip"><span class="calendar-icon">▦</span><span id="todayLabel">Today</span></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="totalFrames">Total frames</span><span class="stat-icon violet">◫</span></div>
+            <div class="stat-number" id="frameCount">0</div>
+            <div class="stat-foot" data-i18n="framesStored">Frames saved in your inventory</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="customersSaved">Customers saved</span><span class="stat-icon blue">♙</span></div>
+            <div class="stat-number" id="customerCount">0</div>
+            <div class="stat-foot" data-i18n="customerRecords">Customer records on this device</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="assessmentsRun">Assessments run</span><span class="stat-icon green">✓</span></div>
+            <div class="stat-number" id="assessmentCount">0</div>
+            <div class="stat-foot" data-i18n="savedAssessments">Saved compatibility assessments</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span data-i18n="lensMaterials">Lens materials</span><span class="stat-icon amber">◈</span></div>
+            <div class="stat-number" id="materialCount">11</div>
+            <div class="stat-foot" data-i18n="catalogReady">Initial catalog configured</div>
+          </article>
+        </div>
+
+        <div class="content-grid">
+          <section class="panel quick-panel">
+            <div class="panel-heading"><div><h2 data-i18n="quickStart">Quick start</h2><p data-i18n="quickStartSub">Choose what you want to work on.</p></div><span class="heading-mark">✦</span></div>
+            <div class="quick-actions">
+              <button class="quick-action" data-page="calculator"><span class="quick-icon purple">⌗</span><span><strong data-i18n="newAssessment">New compatibility assessment</strong><small data-i18n="newAssessmentSub">Check a frame against a prescription</small></span><span class="arrow">›</span></button>
+              <button class="quick-action" data-page="frames"><span class="quick-icon blue">◫</span><span><strong data-i18n="addFrame">Add a frame</strong><small data-i18n="addFrameSub">Build your searchable frame catalog</small></span><span class="arrow">›</span></button>
+              <button class="quick-action" data-page="materials"><span class="quick-icon green">◈</span><span><strong data-i18n="manageMaterials">Manage lens materials</strong><small data-i18n="manageMaterialsSub">Configure indices and blank sizes</small></span><span class="arrow">›</span></button>
+            </div>
+          </section>
+
+          <section class="panel readiness-panel">
+            <div class="panel-heading"><div><h2 data-i18n="setupProgress">Setup progress</h2><p data-i18n="setupSub">Your workspace foundation.</p></div><span class="progress-label">1 / 9</span></div>
+            <div class="progress-track"><span style="width:11.11%"></span></div>
+            <div class="progress-caption"><strong data-i18n="phaseOne">Phase 1: Foundation</strong><span data-i18n="inProgress">In progress</span></div>
+            <ul class="check-list">
+              <li class="done"><span>✓</span><span data-i18n="appShell">Application shell</span></li>
+              <li class="done"><span>✓</span><span data-i18n="languageSupport">English and Arabic support</span></li>
+              <li class="done"><span>✓</span><span data-i18n="themeSupport">Light and dark themes</span></li>
+              <li><span>○</span><span data-i18n="frameInventorySetup">Frame inventory module</span></li>
+              <li><span>○</span><span data-i18n="calculationEngine">Optical calculation engine</span></li>
+            </ul>
+          </section>
+        </div>
+
+        <section class="notice-panel">
+          <div class="notice-icon">ⓘ</div>
+          <div><strong data-i18n="clinicalNoticeTitle">Calculation integrity comes first</strong><p data-i18n="clinicalNotice">Optical Fit is being built as a dispensing aid. Calculated values will be labelled as estimates where appropriate. Final lens manufacture and prescription suitability must be verified against the laboratory's equipment, product specifications and professional requirements.</p></div>
+        </section>
+        <footer class="footer"><span>Optical Fit <span class="footer-dot">•</span> <span data-i18n="phaseOneFooter">Phase 1 foundation preview</span></span><span>v0.1.0</span></footer>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
