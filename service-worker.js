@@ -1,8 +1,9 @@
-const CACHE_NAME = "optical-fit-shell-v2";
+const CACHE_NAME = "optical-fit-shell-v3";
 const APP_SHELL = [
   "./", "./index.html", "./manifest.json",
   "./assets/css/app.css", "./assets/js/app.js", "./assets/js/database.js",
-  "./assets/js/i18n.js", "./assets/icons/icon.svg"
+  "./assets/js/i18n.js", "./assets/icons/icon.svg",
+  "./assets/fonts/dm-sans-latin.woff2", "./assets/fonts/cairo-arabic.woff2", "./assets/fonts/cairo-latin.woff2"
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));

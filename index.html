@@ -8,6 +8,8 @@
   <title>Optical Fit</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./assets/css/app.css">
 </head>
 <body>
@@ -21,7 +23,7 @@
       <nav class="nav-list" aria-label="Main navigation">
         <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span data-i18n="dashboard">Dashboard</span></button>
         <button class="nav-item" data-page="calculator"><span class="nav-icon">⌗</span><span data-i18n="calculator">Compatibility calculator</span><span class="nav-soon">Soon</span></button>
-        <button class="nav-item" data-page="frames"><span class="nav-icon">◫</span><span data-i18n="frames">Frame inventory</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="frames"><span class="nav-icon">◫</span><span data-i18n="frames">Frame inventory</span></button>
         <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span><span class="nav-soon">Soon</span></button>
         <button class="nav-item" data-page="materials"><span class="nav-icon">◈</span><span data-i18n="materials">Lens materials</span><span class="nav-soon">Soon</span></button>
         <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon">Soon</span></button>
@@ -35,7 +37,7 @@
     <main class="main-area">
       <header class="topbar">
         <button class="mobile-menu icon-button" id="menuButton" aria-label="Open menu">☰</button>
-        <div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-sep">/</span><strong id="pageTitle" data-i18n="dashboard">Dashboard</strong></div>
+        <div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-sep">/</span><strong id="pageTitle">Dashboard</strong></div>
         <div class="top-actions">
           <span class="connection-pill"><span class="status-dot"></span><span data-i18n="offlineMode">Offline mode</span></span>
           <button class="icon-button" id="languageButton" title="Switch language">ع</button>
@@ -72,8 +74,8 @@
           </article>
           <article class="stat-card">
             <div class="stat-top"><span data-i18n="lensMaterials">Lens materials</span><span class="stat-icon amber">◈</span></div>
-            <div class="stat-number" id="materialCount">11</div>
-            <div class="stat-foot" data-i18n="catalogReady">Initial catalog configured</div>
+            <div class="stat-number" id="materialCount">0</div>
+            <div class="stat-foot" id="materialFoot">No lens materials catalogued yet</div>
           </article>
         </div>
 
@@ -88,15 +90,15 @@
           </section>
 
           <section class="panel readiness-panel">
-            <div class="panel-heading"><div><h2 data-i18n="setupProgress">Setup progress</h2><p data-i18n="setupSub">Your workspace foundation.</p></div><span class="progress-label">1 / 9</span></div>
-            <div class="progress-track"><span style="width:11.11%"></span></div>
-            <div class="progress-caption"><strong data-i18n="phaseOne">Phase 1: Foundation</strong><span data-i18n="inProgress">In progress</span></div>
+            <div class="panel-heading"><div><h2 data-i18n="setupProgress">Setup progress</h2><p data-i18n="setupSub">Your workspace foundation.</p></div><span class="progress-label" id="setupProgressLabel">—</span></div>
+            <div class="progress-track"><span id="setupProgressTrack" style="width:0%"></span></div>
+            <div class="progress-caption"><strong data-i18n="phaseTwo">Phase 2: Frame inventory</strong><span data-i18n="inProgress">In progress</span></div>
             <ul class="check-list">
-              <li class="done"><span>✓</span><span data-i18n="appShell">Application shell</span></li>
-              <li class="done"><span>✓</span><span data-i18n="languageSupport">English and Arabic support</span></li>
-              <li class="done"><span>✓</span><span data-i18n="themeSupport">Light and dark themes</span></li>
-              <li><span>○</span><span data-i18n="frameInventorySetup">Frame inventory module</span></li>
-              <li><span>○</span><span data-i18n="calculationEngine">Optical calculation engine</span></li>
+              <li class="done" data-check="shell"><span>✓</span><span data-i18n="appShell">Application shell</span></li>
+              <li class="done" data-check="i18n"><span>✓</span><span data-i18n="languageSupport">English and Arabic support</span></li>
+              <li class="done" data-check="theme"><span>✓</span><span data-i18n="themeSupport">Light and dark themes</span></li>
+              <li class="done" data-check="frames"><span>✓</span><span data-i18n="frameInventorySetup">Frame inventory module</span></li>
+              <li data-check="calculator"><span>○</span><span data-i18n="calculationEngine">Optical calculation engine</span></li>
             </ul>
           </section>
         </div>
@@ -106,6 +108,158 @@
           <div><strong data-i18n="clinicalNoticeTitle">Calculation integrity comes first</strong><p data-i18n="clinicalNotice">Optical Fit is being built as a dispensing aid. Calculated values will be labelled as estimates where appropriate. Final lens manufacture and prescription suitability must be verified against the laboratory's equipment, product specifications and professional requirements.</p></div>
         </section>
         <footer class="footer"><span>Optical Fit <span class="footer-dot">•</span> <span data-i18n="phaseOneFooter">Phase 1 foundation preview</span></span><span>v0.1.0</span></footer>
+
+        <!-- Phase 2A — Frame inventory module -->
+        <section class="module-page" id="framesPage" hidden>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="inventoryLabel">INVENTORY</div>
+              <h1 data-i18n="frameInventoryTitle">Frame inventory</h1>
+              <p class="muted" data-i18n="frameInventorySub">Register and organize your optical frames.</p>
+            </div>
+            <button class="primary-button" type="button" id="addFrameButton"><span>＋</span><span data-i18n="addNewFrame">Add new frame</span></button>
+          </div>
+
+          <div class="inventory-toolbar">
+            <label class="search-wrap" for="frameSearch"><span aria-hidden="true">⌕</span><input id="frameSearch" type="search" autocomplete="off" data-i18n-placeholder="searchFrames" placeholder="Search code, brand, model or size..." aria-label="Search frames"></label>
+            <select id="shapeFilter" aria-label="Filter by frame shape">
+              <option value="" data-i18n="allShapes">All shapes</option>
+              <option value="round" data-i18n="shapeRound">Round</option>
+              <option value="rectangle" data-i18n="shapeRectangle">Rectangle</option>
+              <option value="oval" data-i18n="shapeOval">Oval</option>
+              <option value="square" data-i18n="shapeSquare">Square</option>
+              <option value="cat-eye" data-i18n="shapeCatEye">Cat-eye</option>
+              <option value="aviator" data-i18n="shapeAviator">Aviator</option>
+              <option value="geometric" data-i18n="shapeGeometric">Geometric</option>
+              <option value="other" data-i18n="shapeOther">Other</option>
+            </select>
+            <select id="sortFrames" aria-label="Sort frames">
+              <option value="newest" data-i18n="newestFirst">Newest first</option>
+              <option value="code" data-i18n="frameCode">Frame code</option>
+              <option value="pd" data-i18n="framePdAscending">Frame PD: low to high</option>
+            </select>
+          </div>
+
+          <div class="inventory-summary">
+            <span id="frameResults"></span>
+            <span data-i18n="edSourceNote">ED source is recorded separately for reliable lens calculations.</span>
+          </div>
+
+          <div class="table-wrap" id="framesTableWrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="code">Code</th>
+                  <th data-i18n="brandModel">Brand / Model</th>
+                  <th data-i18n="size">Size</th>
+                  <th data-i18n="framePd">Frame PD</th>
+                  <th data-i18n="ed">ED</th>
+                  <th data-i18n="shape">Shape</th>
+                  <th data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="framesTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="empty-state" id="emptyFrames" hidden>
+            <div class="empty-illustration">◫</div>
+            <strong data-i18n="noFrames">No frames registered yet</strong>
+            <p data-i18n="noFramesSub">Add your first frame to start building your inventory.</p>
+            <button class="primary-button" type="button" id="emptyAddFrame" data-i18n="addFirstFrame">Add your first frame</button>
+          </div>
+        </section>
+
+        <!-- Phase 2A — Frame form -->
+        <section class="module-page" id="frameFormPage" hidden>
+          <button class="back-link" type="button" id="backToFrames" data-i18n="backToInventory">Back to inventory</button>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="frameDetails">FRAME DETAILS</div>
+              <h1 id="frameFormTitle">Add new frame</h1>
+              <p class="muted" data-i18n="frameFormSub">Enter the frame's measurements and identifying details.</p>
+            </div>
+          </div>
+
+          <form class="frame-form" id="frameForm">
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">1</span>
+                <div><h2 data-i18n="identification">Identification</h2><p data-i18n="identificationSub">How this frame is identified in your shop.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="frameCodeRequired">Frame code *</span><input name="code" type="text" maxlength="40" autocomplete="off" required></label>
+                <label><span data-i18n="brand">Brand</span><input name="brand" type="text" maxlength="60" autocomplete="off"></label>
+                <label><span data-i18n="model">Model</span><input name="model" type="text" maxlength="60" autocomplete="off"></label>
+                <label><span data-i18n="color">Color</span><input name="color" type="text" maxlength="40" autocomplete="off"></label>
+                <label><span data-i18n="frameShape">Frame shape *</span>
+                  <select name="shape" required>
+                    <option value="round" data-i18n="shapeRound">Round</option>
+                    <option value="rectangle" data-i18n="shapeRectangle">Rectangle</option>
+                    <option value="oval" data-i18n="shapeOval">Oval</option>
+                    <option value="square" data-i18n="shapeSquare">Square</option>
+                    <option value="cat-eye" data-i18n="shapeCatEye">Cat-eye</option>
+                    <option value="aviator" data-i18n="shapeAviator">Aviator</option>
+                    <option value="geometric" data-i18n="shapeGeometric">Geometric</option>
+                    <option value="other" data-i18n="shapeOther">Other</option>
+                  </select>
+                </label>
+                <label><span data-i18n="mountingType">Mounting type *</span>
+                  <select name="mounting" required>
+                    <option value="full-rim" data-i18n="fullRim">Full rim</option>
+                    <option value="semi-rimless" data-i18n="semiRimless">Semi-rimless</option>
+                    <option value="rimless" data-i18n="rimless">Rimless</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">2</span>
+                <div><h2 data-i18n="frameMeasurements">Frame measurements</h2><p data-i18n="measurementsSub">All dimensions are in millimeters (mm).</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="aWidth">A — Horizontal lens width *</span><span class="unit-input"><input name="a" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em>mm</em></span></label>
+                <label><span data-i18n="bHeight">B — Vertical lens height *</span><span class="unit-input"><input name="b" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em>mm</em></span></label>
+                <label><span data-i18n="dblBridge">DBL — Bridge width *</span><span class="unit-input"><input name="dbl" type="number" inputmode="decimal" min="1" max="40" step="0.1" required><em>mm</em></span></label>
+                <label><span data-i18n="templeLength">Temple length</span><span class="unit-input"><input name="temple" type="number" inputmode="decimal" min="1" max="250" step="0.1"><em>mm</em></span></label>
+                <label><span data-i18n="edValue">ED — Effective diameter</span><span class="unit-input"><input name="ed" type="number" inputmode="decimal" min="1" max="120" step="0.1"><em>mm</em></span></label>
+                <label><span data-i18n="edSource">ED measurement source</span>
+                  <select name="edSource">
+                    <option value="not-entered" data-i18n="notEntered">Not entered</option>
+                    <option value="traced" data-i18n="frameTracer">Measured with frame tracer</option>
+                    <option value="manufacturer" data-i18n="manufacturerData">Manufacturer specification</option>
+                    <option value="manual-measurement" data-i18n="manualMeasurement">Manual measurement</option>
+                    <option value="estimated" data-i18n="estimatedGeometry">Estimated geometry</option>
+                  </select>
+                </label>
+                <label><span data-i18n="framePd">Frame PD</span><span class="unit-input"><input id="framePdOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em>mm</em></span><small data-i18n="framePdFormula">Calculated as A + DBL.</small></label>
+                <label><span data-i18n="estimatedDiagonal">Estimated rectangular diagonal (reference only)</span><span class="unit-input"><input id="diagonalOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em>mm</em></span><small data-i18n="diagonalWarning">A/B diagonal is not a substitute for traced ED.</small></label>
+              </div>
+              <div class="calculation-hint"><span aria-hidden="true">ⓘ</span><p data-i18n="edGuidance">Enter ED from a tracer or manufacturer when available. The diagonal shown is only a geometric reference and must not be used as confirmed ED.</p></div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">3</span>
+                <div><h2 data-i18n="additionalDetails">Additional details</h2><p data-i18n="additionalSub">Optional inventory and supplier information.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="frameMaterial">Frame material</span><input name="material" type="text" maxlength="60" autocomplete="off"></label>
+                <label><span data-i18n="supplier">Supplier</span><input name="supplier" type="text" maxlength="80" autocomplete="off"></label>
+                <label><span data-i18n="purchasePrice">Purchase price (optional)</span><input name="price" type="number" inputmode="decimal" min="0" step="0.01"></label>
+                <label><span data-i18n="quantity">Quantity</span><input name="quantity" type="number" inputmode="numeric" min="0" step="1" value="1"></label>
+                <label class="full-width"><span data-i18n="notes">Notes</span><textarea name="notes" rows="3" maxlength="500"></textarea></label>
+              </div>
+            </section>
+
+            <div class="form-actions">
+              <button class="secondary-button" type="button" id="cancelFrameForm" data-i18n="cancel">Cancel</button>
+              <button class="primary-button" type="submit" data-i18n="saveFrame">Save frame</button>
+            </div>
+          </form>
+        </section>
       </section>
     </main>
   </div>
