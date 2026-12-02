@@ -8,10 +8,16 @@ const setText = (selector, value) => { const el = $(selector); if (el) el.textCo
 const setHidden = (selector, hidden) => { const el = $(selector); if (el) el.hidden = hidden; };
 let language = "en", theme = "light", editingId = null, cachedFrames = [], currentPage = "dashboard";
 let stats = { frames: 0, customers: 0, assessments: 0, materials: 0 };
+const LANGUAGES = ["en", "ar"], THEMES = ["light", "dark"];
+const PREFERENCE_KEY = "optical-fit-preferences";
+const THEME_COLORS = { light: "#f5f7fb", dark: "#151823" };
+const MOBILE_QUERY = window.matchMedia("(max-width: 700px)");
 
 function t(key) { return translations[language][key] ?? key; }
 function toast(message) {
-  const el = $("#toast"); el.textContent = message; el.classList.add("show");
+  const el = $("#toast");
+  if (!el) return;
+  el.textContent = message; el.classList.add("show");
   window.setTimeout(() => el.classList.remove("show"), 2500);
 }
 function applyLanguage() {
@@ -19,7 +25,9 @@ function applyLanguage() {
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   $$("[data-i18n]").forEach(el => { const key = el.dataset.i18n; if (translations[language][key]) el.textContent = t(key); });
   $$("[data-i18n-placeholder]").forEach(el => { const key = el.dataset.i18nPlaceholder; if (translations[language][key]) el.placeholder = t(key); });
-  setText("#languageButton", language === "en" ? "ع" : "EN");
+  $$("[data-i18n-aria-label]").forEach(el => { const key = el.dataset.i18nAriaLabel; if (translations[language][key]) el.setAttribute("aria-label", t(key)); });
+  $$("[data-i18n-title]").forEach(el => { const key = el.dataset.i18nTitle; if (translations[language][key]) el.title = t(key); });
+  applyButtonLabels();
   const today = $("#todayLabel");
   if (today) today.textContent = new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en", {weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
   document.title = language === "ar" ? "Optical Fit — التوافق البصري" : "Optical Fit";
@@ -30,8 +38,57 @@ function applyLanguage() {
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
   setText("#themeButton", theme === "light" ? "☾" : "☀");
-  const button = $("#themeButton");
-  if (button) button.title = theme === "light" ? "Switch to dark theme" : "Switch to light theme";
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_COLORS[theme] || THEME_COLORS.light);
+  applyButtonLabels();
+}
+function applyButtonLabels() {
+  setText("#languageButton", language === "en" ? "ع" : "EN");
+  const languageButton = $("#languageButton");
+  if (languageButton) languageButton.title = t("switchLanguage");
+  const themeButton = $("#themeButton");
+  if (themeButton) themeButton.title = t(theme === "light" ? "switchToDark" : "switchToLight");
+  syncSidebarA11y();
+}
+function readPreferenceMirror() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(PREFERENCE_KEY) || "null");
+    return stored && typeof stored === "object" ? stored : {};
+  } catch (error) { console.warn("Preference mirror is unreadable:", error); return {}; }
+}
+function writePreferenceMirror() {
+  try { window.localStorage.setItem(PREFERENCE_KEY, JSON.stringify({ language, theme })); }
+  catch (error) { console.warn("Preference mirror is unavailable:", error); }
+}
+function sidebarIsOpen() {
+  const sidebar = $("#sidebar");
+  return Boolean(sidebar && sidebar.classList.contains("open"));
+}
+function syncSidebarA11y() {
+  const sidebar = $("#sidebar"), menuButton = $("#menuButton");
+  const isMobile = MOBILE_QUERY.matches;
+  const open = sidebarIsOpen();
+  const expanded = isMobile ? open : true;
+  if (sidebar) {
+    const inactive = isMobile && !open;
+    if ("inert" in sidebar) sidebar.inert = inactive; else sidebar.toggleAttribute("inert", inactive);
+    if (inactive) sidebar.setAttribute("aria-hidden", "true"); else sidebar.removeAttribute("aria-hidden");
+  }
+  if (menuButton) {
+    menuButton.setAttribute("aria-expanded", String(expanded));
+    menuButton.setAttribute("aria-label", t(expanded ? "closeMenu" : "openMenu"));
+  }
+}
+function setSidebarOpen(open, returnFocus = false) {
+  const sidebar = $("#sidebar");
+  const wasOpen = sidebarIsOpen();
+  if (sidebar) sidebar.classList.toggle("open", open);
+  syncSidebarA11y();
+  if (!open && returnFocus && wasOpen) $("#menuButton")?.focus();
+}
+function focusPageHeading() {
+  const heading = currentPage === "dashboard" ? $("#dashboardHeading") : currentPage === "frames" ? $("#framesHeading") : $("#frameFormTitle");
+  if (heading) heading.focus();
 }
 function pageTitleKey(page) {
   if (page === "frames") return "frames";
@@ -88,8 +145,13 @@ function showPage(page) {
   }
   currentPage = page;
   updatePageHeading();
-  $$(".nav-item[data-page]").forEach(el => el.classList.toggle("active", el.dataset.page === page || (page === "frame-form" && el.dataset.page === "frames")));
-  $("#sidebar")?.classList.remove("open");
+  $$(".nav-item[data-page]").forEach(el => {
+    const active = el.dataset.page === page || (page === "frame-form" && el.dataset.page === "frames");
+    el.classList.toggle("active", active);
+    if (active) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
+  });
+  if (sidebarIsOpen()) setSidebarOpen(false);
+  focusPageHeading();
 }
 async function getAllFrames() {
   const db = await openDatabase();
@@ -147,15 +209,16 @@ async function renderFrames() {
   if (sort === "code") rows.sort((a,b) => a.code.localeCompare(b.code));
   else if (sort === "pd") rows.sort((a,b) => framePd(a)-framePd(b));
   else rows.sort((a,b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  setText("#frameResults", `${rows.length} ${t("frameSavedCount")}`);
+  const results = $("#frameResults");
+  if (results) results.innerHTML = `<bdi>${rows.length}</bdi> ${escapeHtml(t("frameSavedCount"))}`;
   $("#framesTableWrap")?.classList.toggle("is-empty", rows.length === 0);
   setHidden("#emptyFrames", rows.length !== 0);
   const tableBody = $("#framesTableBody");
   if (tableBody) tableBody.innerHTML = rows.map(f => `<tr>
     <td><span class="frame-code">${escapeHtml(f.code)}</span></td>
     <td>${escapeHtml([f.brand,f.model].filter(Boolean).join(" / ") || "—")}<span class="sub-cell">${escapeHtml(f.color || "")}</span></td>
-    <td>${escapeHtml(frameSize(f))}</td><td>${framePd(f).toFixed(1)} mm</td>
-    <td>${f.ed ? `${Number(f.ed).toFixed(1)} mm` : "—"}<span class="sub-cell"><span class="source-tag ${["traced","manufacturer","manual-measurement"].includes(f.edSource) ? "confirmed" : ""}">${escapeHtml(sourceLabel(f.edSource))}</span></span></td>
+    <td><span dir="ltr">${escapeHtml(frameSize(f))}</span></td><td><span dir="ltr">${framePd(f).toFixed(1)} mm</span></td>
+    <td><span dir="ltr">${f.ed ? `${Number(f.ed).toFixed(1)} mm` : "—"}</span><span class="sub-cell"><span class="source-tag ${["traced","manufacturer","manual-measurement"].includes(f.edSource) ? "confirmed" : ""}">${escapeHtml(sourceLabel(f.edSource))}</span></span></td>
     <td>${escapeHtml(shapeLabel(f.shape))}</td>
     <td><div class="table-actions"><button data-action="edit" data-id="${f.id}">${t("editFrame")}</button><button data-action="duplicate" data-id="${f.id}">${t("duplicate")}</button><button data-action="delete" data-id="${f.id}">${t("delete")}</button></div></td>
   </tr>`).join("");
@@ -219,18 +282,34 @@ async function handleTableAction(event) {
   }
 }
 async function loadPreferences() {
-  try { language = (await getSetting("language")) || "en"; theme = (await getSetting("theme")) || "light"; }
-  catch(error) { console.warn("Using defaults:",error); }
-  applyLanguage(); applyTheme();
+  const mirror = readPreferenceMirror();
+  if (LANGUAGES.includes(mirror.language)) language = mirror.language;
+  if (THEMES.includes(mirror.theme)) theme = mirror.theme;
+  try {
+    const storedLanguage = await getSetting("language");
+    const storedTheme = await getSetting("theme");
+    if (LANGUAGES.includes(storedLanguage)) language = storedLanguage;
+    if (THEMES.includes(storedTheme)) theme = storedTheme;
+  } catch (error) { console.warn("Using the mirrored preferences:", error); }
+  applyLanguage(); applyTheme(); writePreferenceMirror();
 }
 async function persist(key, value) {
   try { await saveSetting(key, value); }
   catch (error) { console.warn(`Preference "${key}" could not be saved:`, error); }
 }
 function bindEvents() {
-  on("#languageButton", "click", async()=>{language=language==="en"?"ar":"en";applyLanguage();await persist("language",language);});
-  on("#themeButton", "click", async()=>{theme=theme==="light"?"dark":"light";applyTheme();await persist("theme",theme);});
-  on("#menuButton", "click",()=>$("#sidebar")?.classList.toggle("open"));
+  on("#languageButton", "click", async()=>{language=language==="en"?"ar":"en";applyLanguage();writePreferenceMirror();await persist("language",language);});
+  on("#themeButton", "click", async()=>{theme=theme==="light"?"dark":"light";applyTheme();writePreferenceMirror();await persist("theme",theme);});
+  on("#menuButton", "click", () => {
+    const next = !sidebarIsOpen();
+    setSidebarOpen(next);
+    if (next) { const first = $("#sidebar .nav-item.active") || $("#sidebar .nav-item"); if (first) first.focus(); }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && sidebarIsOpen()) setSidebarOpen(false, true);
+  });
+  if (typeof MOBILE_QUERY.addEventListener === "function") MOBILE_QUERY.addEventListener("change", syncSidebarA11y);
+  else if (typeof MOBILE_QUERY.addListener === "function") MOBILE_QUERY.addListener(syncSidebarA11y);
   $$("[data-page]").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
   on("#addFrameButton", "click",()=>openFrameForm());
   on("#emptyAddFrame", "click",()=>openFrameForm());
@@ -255,9 +334,10 @@ async function runStep(name, task) {
 async function init() {
   await runStep("database", async () => {
     try { await openDatabase(); }
-    catch (error) { console.error(error); toast("Local database is unavailable in this browser."); }
+    catch (error) { console.error(error); toast(t("dbUnavailable")); }
   });
   await runStep("preferences", loadPreferences);
+  await runStep("sidebar", syncSidebarA11y);
   await runStep("events", bindEvents);
   await runStep("counts", updateCounts);
   await runStep("progress", renderSetupProgress);

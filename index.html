@@ -3,30 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#f5f7fb" id="themeColorMeta">
   <meta name="description" content="Offline-first optical frame and prescription compatibility workspace.">
   <title>Optical Fit</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+  <script>
+    /* Applied before first paint so a stored dark theme or Arabic locale never flashes light/LTR. */
+    (function () {
+      var root = document.documentElement;
+      try {
+        var stored = JSON.parse(window.localStorage.getItem("optical-fit-preferences") || "null") || {};
+        var theme = stored.theme === "dark" ? "dark" : "light";
+        var language = stored.language === "ar" ? "ar" : "en";
+        root.dataset.theme = theme;
+        root.lang = language;
+        root.dir = language === "ar" ? "rtl" : "ltr";
+        var meta = document.getElementById("themeColorMeta");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#151823" : "#f5f7fb");
+      } catch (error) {
+        root.dataset.theme = "light";
+        root.lang = "en";
+        root.dir = "ltr";
+      }
+    })();
+  </script>
   <link rel="preload" href="./assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./assets/css/app.css">
 </head>
 <body>
+  <a class="skip-link" href="#pageContent" data-i18n="skipToContent">Skip to content</a>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="Optical Fit home">
+      <a class="brand" href="#" aria-label="Optical Fit home" data-i18n-aria-label="homeLabel">
         <span class="brand-mark">OF</span>
-        <span><strong>Optical Fit</strong><small>Dispensing workspace</small></span>
+        <span><strong>Optical Fit</strong><small data-i18n="dispensingWorkspace">Dispensing workspace</small></span>
       </a>
       <div class="nav-label" data-i18n="workspace">WORKSPACE</div>
-      <nav class="nav-list" aria-label="Main navigation">
+      <nav class="nav-list" aria-label="Main navigation" data-i18n-aria-label="mainNavigation">
         <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span data-i18n="dashboard">Dashboard</span></button>
-        <button class="nav-item" data-page="calculator"><span class="nav-icon">⌗</span><span data-i18n="calculator">Compatibility calculator</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="calculator"><span class="nav-icon">⌗</span><span data-i18n="calculator">Compatibility calculator</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
         <button class="nav-item" data-page="frames"><span class="nav-icon">◫</span><span data-i18n="frames">Frame inventory</span></button>
-        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span><span class="nav-soon">Soon</span></button>
-        <button class="nav-item" data-page="materials"><span class="nav-icon">◈</span><span data-i18n="materials">Lens materials</span><span class="nav-soon">Soon</span></button>
-        <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon">Soon</span></button>
+        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
+        <button class="nav-item" data-page="materials"><span class="nav-icon">◈</span><span data-i18n="materials">Lens materials</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
+        <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="offline-card"><span class="status-dot"></span><div><strong data-i18n="offlineReady">Offline ready</strong><small data-i18n="localStorage">Your data stays on this device</small></div></div>
@@ -36,7 +57,7 @@
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu icon-button" id="menuButton" aria-label="Open menu">☰</button>
+        <button class="mobile-menu icon-button" id="menuButton" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">☰</button>
         <div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-sep">/</span><strong id="pageTitle">Dashboard</strong></div>
         <div class="top-actions">
           <span class="connection-pill"><span class="status-dot"></span><span data-i18n="offlineMode">Offline mode</span></span>
@@ -46,11 +67,11 @@
         </div>
       </header>
 
-      <section class="page-content" id="pageContent">
+      <section class="page-content" id="pageContent" tabindex="-1">
         <div class="welcome-row">
           <div>
             <div class="eyebrow" data-i18n="overview">OVERVIEW</div>
-            <h1 data-i18n="welcome">Good day. Let's find the right fit.</h1>
+            <h1 id="dashboardHeading" tabindex="-1" data-i18n="welcome">Good day. Let's find the right fit.</h1>
             <p class="muted" data-i18n="welcomeSub">Your optical workspace is ready. Start by setting up your frame inventory.</p>
           </div>
           <div class="date-chip"><span class="calendar-icon">▦</span><span id="todayLabel">Today</span></div>
@@ -90,7 +111,7 @@
           </section>
 
           <section class="panel readiness-panel">
-            <div class="panel-heading"><div><h2 data-i18n="setupProgress">Setup progress</h2><p data-i18n="setupSub">Your workspace foundation.</p></div><span class="progress-label" id="setupProgressLabel">—</span></div>
+            <div class="panel-heading"><div><h2 data-i18n="setupProgress">Setup progress</h2><p data-i18n="setupSub">Your workspace foundation.</p></div><span class="progress-label" id="setupProgressLabel" dir="ltr">—</span></div>
             <div class="progress-track"><span id="setupProgressTrack" style="width:0%"></span></div>
             <div class="progress-caption"><strong data-i18n="phaseTwo">Phase 2: Frame inventory</strong><span data-i18n="inProgress">In progress</span></div>
             <ul class="check-list">
@@ -114,15 +135,15 @@
           <div class="module-header">
             <div>
               <div class="eyebrow" data-i18n="inventoryLabel">INVENTORY</div>
-              <h1 data-i18n="frameInventoryTitle">Frame inventory</h1>
+              <h1 id="framesHeading" tabindex="-1" data-i18n="frameInventoryTitle">Frame inventory</h1>
               <p class="muted" data-i18n="frameInventorySub">Register and organize your optical frames.</p>
             </div>
             <button class="primary-button" type="button" id="addFrameButton"><span>＋</span><span data-i18n="addNewFrame">Add new frame</span></button>
           </div>
 
           <div class="inventory-toolbar">
-            <label class="search-wrap" for="frameSearch"><span aria-hidden="true">⌕</span><input id="frameSearch" type="search" autocomplete="off" data-i18n-placeholder="searchFrames" placeholder="Search code, brand, model or size..." aria-label="Search frames"></label>
-            <select id="shapeFilter" aria-label="Filter by frame shape">
+            <label class="search-wrap" for="frameSearch"><span aria-hidden="true">⌕</span><input id="frameSearch" type="search" autocomplete="off" data-i18n-placeholder="searchFrames" placeholder="Search code, brand, model or size..." aria-label="Search frames" data-i18n-aria-label="searchFramesLabel"></label>
+            <select id="shapeFilter" aria-label="Filter by frame shape" data-i18n-aria-label="filterShapeLabel">
               <option value="" data-i18n="allShapes">All shapes</option>
               <option value="round" data-i18n="shapeRound">Round</option>
               <option value="rectangle" data-i18n="shapeRectangle">Rectangle</option>
@@ -133,7 +154,7 @@
               <option value="geometric" data-i18n="shapeGeometric">Geometric</option>
               <option value="other" data-i18n="shapeOther">Other</option>
             </select>
-            <select id="sortFrames" aria-label="Sort frames">
+            <select id="sortFrames" aria-label="Sort frames" data-i18n-aria-label="sortFramesLabel">
               <option value="newest" data-i18n="newestFirst">Newest first</option>
               <option value="code" data-i18n="frameCode">Frame code</option>
               <option value="pd" data-i18n="framePdAscending">Frame PD: low to high</option>
@@ -176,7 +197,7 @@
           <div class="module-header">
             <div>
               <div class="eyebrow" data-i18n="frameDetails">FRAME DETAILS</div>
-              <h1 id="frameFormTitle">Add new frame</h1>
+              <h1 id="frameFormTitle" tabindex="-1">Add new frame</h1>
               <p class="muted" data-i18n="frameFormSub">Enter the frame's measurements and identifying details.</p>
             </div>
           </div>
@@ -220,11 +241,11 @@
                 <div><h2 data-i18n="frameMeasurements">Frame measurements</h2><p data-i18n="measurementsSub">All dimensions are in millimeters (mm).</p></div>
               </div>
               <div class="form-grid">
-                <label><span data-i18n="aWidth">A — Horizontal lens width *</span><span class="unit-input"><input name="a" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em>mm</em></span></label>
-                <label><span data-i18n="bHeight">B — Vertical lens height *</span><span class="unit-input"><input name="b" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em>mm</em></span></label>
-                <label><span data-i18n="dblBridge">DBL — Bridge width *</span><span class="unit-input"><input name="dbl" type="number" inputmode="decimal" min="1" max="40" step="0.1" required><em>mm</em></span></label>
-                <label><span data-i18n="templeLength">Temple length</span><span class="unit-input"><input name="temple" type="number" inputmode="decimal" min="1" max="250" step="0.1"><em>mm</em></span></label>
-                <label><span data-i18n="edValue">ED — Effective diameter</span><span class="unit-input"><input name="ed" type="number" inputmode="decimal" min="1" max="120" step="0.1"><em>mm</em></span></label>
+                <label><span data-i18n="aWidth">A — Horizontal lens width *</span><span class="unit-input"><input name="a" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em data-i18n="unitMm">mm</em></span></label>
+                <label><span data-i18n="bHeight">B — Vertical lens height *</span><span class="unit-input"><input name="b" type="number" inputmode="decimal" min="1" max="100" step="0.1" required><em data-i18n="unitMm">mm</em></span></label>
+                <label><span data-i18n="dblBridge">DBL — Bridge width *</span><span class="unit-input"><input name="dbl" type="number" inputmode="decimal" min="1" max="40" step="0.1" required><em data-i18n="unitMm">mm</em></span></label>
+                <label><span data-i18n="templeLength">Temple length</span><span class="unit-input"><input name="temple" type="number" inputmode="decimal" min="1" max="250" step="0.1"><em data-i18n="unitMm">mm</em></span></label>
+                <label><span data-i18n="edValue">ED — Effective diameter</span><span class="unit-input"><input name="ed" type="number" inputmode="decimal" min="1" max="120" step="0.1"><em data-i18n="unitMm">mm</em></span></label>
                 <label><span data-i18n="edSource">ED measurement source</span>
                   <select name="edSource">
                     <option value="not-entered" data-i18n="notEntered">Not entered</option>
@@ -234,8 +255,8 @@
                     <option value="estimated" data-i18n="estimatedGeometry">Estimated geometry</option>
                   </select>
                 </label>
-                <label><span data-i18n="framePd">Frame PD</span><span class="unit-input"><input id="framePdOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em>mm</em></span><small data-i18n="framePdFormula">Calculated as A + DBL.</small></label>
-                <label><span data-i18n="estimatedDiagonal">Estimated rectangular diagonal (reference only)</span><span class="unit-input"><input id="diagonalOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em>mm</em></span><small data-i18n="diagonalWarning">A/B diagonal is not a substitute for traced ED.</small></label>
+                <label><span data-i18n="framePd">Frame PD</span><span class="unit-input"><input id="framePdOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em data-i18n="unitMm">mm</em></span><small data-i18n="framePdFormula">Calculated as A + DBL.</small></label>
+                <label><span data-i18n="estimatedDiagonal">Estimated rectangular diagonal (reference only)</span><span class="unit-input"><input id="diagonalOutput" type="text" readonly tabindex="-1" aria-readonly="true"><em data-i18n="unitMm">mm</em></span><small data-i18n="diagonalWarning">A/B diagonal is not a substitute for traced ED.</small></label>
               </div>
               <div class="calculation-hint"><span aria-hidden="true">ⓘ</span><p data-i18n="edGuidance">Enter ED from a tracer or manufacturer when available. The diagonal shown is only a geometric reference and must not be used as confirmed ED.</p></div>
             </section>
