@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb" id="themeColorMeta">
+  <meta name="robots" content="noindex">
+  <title>Optical Fit</title>
+  <style>
+    :root{font-family:"DM Sans","Segoe UI",Arial,sans-serif;color-scheme:light;--bg:#f5f7fb;--surface:#fff;--text:#202536;--muted:#778096;--line:#e8ebf2;--primary:#6658d3;--primary-soft:#f0eeff;--on-primary:#fff;--shadow:0 8px 28px rgba(29,38,70,.045)}
+    :root[data-theme="dark"]{color-scheme:dark;--bg:#151823;--surface:#1d2230;--text:#edf0f7;--muted:#a1a9bb;--line:#303748;--primary:#a69aff;--primary-soft:#302b4c;--on-primary:#191527;--shadow:0 8px 28px rgba(0,0,0,.12)}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font-size:14px}
+    .offline-panel{width:100%;max-width:430px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:24px}
+    .mark{width:39px;height:39px;border-radius:12px;background:linear-gradient(145deg,#7567e8,#5546c1);display:grid;place-items:center;color:#fff;font-weight:700;letter-spacing:-1px;margin-bottom:18px}
+    .eyebrow{margin:0 0 10px;font-size:10px;font-weight:700;letter-spacing:1.25px;color:var(--primary)}
+    h1{margin:0 0 10px;font-size:22px;line-height:1.3;letter-spacing:-.5px}
+    p{margin:0;font-size:12px;line-height:1.7;color:var(--muted)}
+    .action{display:inline-flex;align-items:center;justify-content:center;margin-top:20px;padding:10px 15px;border-radius:8px;background:var(--primary);color:var(--on-primary);font-size:11px;font-weight:600;text-decoration:none}
+    .action:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+    .hint{margin-top:14px;font-size:10px}
+  </style>
+</head>
+<body>
+  <main class="offline-panel">
+    <div class="mark" aria-hidden="true">OF</div>
+    <p class="eyebrow" id="eyebrow">OFFLINE</p>
+    <h1 id="title">This address is not available offline</h1>
+    <p id="message">Optical Fit runs offline from its cached files. The address you opened is not part of the saved application, so it cannot be shown without a connection.</p>
+    <a class="action" id="action" href="./index.html">Open Optical Fit</a>
+    <p class="hint" id="hint">Your saved frames and preferences are still on this device.</p>
+  </main>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        var stored = JSON.parse(window.localStorage.getItem("optical-fit-preferences") || "null") || {};
+        var language = stored.language === "ar" ? "ar" : "en";
+        var theme = stored.theme === "dark" ? "dark" : "light";
+        root.lang = language;
+        root.dir = language === "ar" ? "rtl" : "ltr";
+        root.dataset.theme = theme;
+        if (theme === "dark") document.getElementById("themeColorMeta").setAttribute("content", "#151823");
+        if (language === "ar") {
+          document.title = "Optical Fit — دون اتصال";
+          document.getElementById("eyebrow").textContent = "دون اتصال";
+          document.getElementById("title").textContent = "هذا العنوان غير متاح دون إنترنت";
+          document.getElementById("message").textContent = "يعمل Optical Fit دون اتصال من ملفاته المحفوظة. العنوان الذي فتحته ليس جزءاً من التطبيق المحفوظ، لذا لا يمكن عرضه دون اتصال.";
+          document.getElementById("action").textContent = "فتح Optical Fit";
+          document.getElementById("hint").textContent = "إطاراتك وتفضيلاتك المحفوظة ما زالت على هذا الجهاز.";
+        }
+      } catch (error) {
+        root.dataset.theme = "light";
+        root.lang = "en";
+        root.dir = "ltr";
+      }
+    })();
+  </script>
+</body>
+</html>

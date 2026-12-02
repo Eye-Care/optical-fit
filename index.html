@@ -50,7 +50,21 @@
         <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="offline-card"><span class="status-dot"></span><div><strong data-i18n="offlineReady">Offline ready</strong><small data-i18n="localStorage">Your data stays on this device</small></div></div>
+        <div class="app-status">
+          <button class="app-row" type="button" id="updateApp" hidden>
+            <span class="app-row-icon" aria-hidden="true">⟳</span>
+            <span><strong data-i18n="updateAvailable">Update available</strong><small data-i18n="updateAvailableSub">A new version is ready to install</small></span>
+          </button>
+          <button class="app-row" type="button" id="installApp" hidden>
+            <span class="app-row-icon" aria-hidden="true">＋</span>
+            <span><strong data-i18n="installApp">Install app</strong><small data-i18n="installAppSub">Add Optical Fit to this device</small></span>
+          </button>
+          <p class="app-hint" id="installHint" hidden data-i18n="installHint">No install prompt in this browser. Use the browser menu to add Optical Fit to your device.</p>
+        </div>
+        <div class="offline-card" id="connectionCard" role="status" aria-live="polite" data-i18n-aria-label="connectionStatusLabel">
+          <span class="status-dot" id="connectionDot"></span>
+          <div><strong id="connectionLabel">Browser reports online</strong><small id="connectionDetail">An indication from the browser, not a guarantee that a server is reachable.</small></div>
+        </div>
         <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span><span data-i18n="settings">Settings</span></button>
       </div>
     </aside>
@@ -60,7 +74,7 @@
         <button class="mobile-menu icon-button" id="menuButton" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">☰</button>
         <div class="breadcrumb"><span data-i18n="workspace">WORKSPACE</span><span class="crumb-sep">/</span><strong id="pageTitle">Dashboard</strong></div>
         <div class="top-actions">
-          <span class="connection-pill"><span class="status-dot"></span><span data-i18n="offlineMode">Offline mode</span></span>
+          <span class="connection-pill" id="connectionPill"><span class="status-dot" id="connectionPillDot"></span><span id="connectionPillText">Online</span></span>
           <button class="icon-button" id="languageButton" title="Switch language">ع</button>
           <button class="icon-button theme-button" id="themeButton" title="Switch theme">☾</button>
           <div class="avatar">OF</div>

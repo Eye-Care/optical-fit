@@ -37,6 +37,7 @@ function applyLanguage() {
   updatePageHeading();
   renderStats();
   renderFrames();
+  renderConnectionStatus();
 }
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
@@ -604,6 +605,8 @@ function bindEvents() {
   on("#frameSearch", "input", debounce(renderFrames, 150));
   on("#shapeFilter", "change", renderFrames);
   on("#sortFrames", "change", renderFrames);
+  on("#updateApp", "click", () => promptUpdate());
+  on("#installApp", "click", () => promptInstall());
   on("#exportFrames", "click", () => exportFrames());
   on("#importFrames", "click", () => $("#importFile")?.click());
   on("#importFile", "change", async event => {
@@ -620,10 +623,134 @@ function bindEvents() {
     event.returnValue = "";
   });
 }
-async function registerServiceWorker() {
-  if (!("serviceWorker" in navigator)) return;
-  try { await navigator.serviceWorker.register("./service-worker.js"); } catch(error) { console.warn("Service worker:",error); }
+const UPDATE_RELOAD_TIMEOUT = 8000;
+const UPDATE_CHECK_INTERVAL = 5 * 60 * 1000;
+let swRegistration = null;
+let installPrompt = null;
+let updateNotified = false;
+let updateReloadPending = false;
+let lastOnlineState = null;
+let lastUpdateCheck = Date.now();
+
+function renderConnectionStatus(announce = false, forcedState = null) {
+  /* navigator.onLine is only an indication and can lag behind the real event, so an
+     explicit online/offline event always wins over the property. */
+  const online = typeof forcedState === "boolean" ? forcedState : navigator.onLine !== false;
+  const changed = lastOnlineState !== null && lastOnlineState !== online;
+  lastOnlineState = online;
+  setText("#connectionLabel", t(online ? "connectionOnline" : "connectionOffline"));
+  setText("#connectionDetail", t(online ? "connectionOnlineDetail" : "connectionOfflineDetail"));
+  setText("#connectionPillText", t(online ? "connectionOnlineShort" : "connectionOfflineShort"));
+  ["#connectionDot", "#connectionPillDot"].forEach(selector => {
+    const dot = $(selector);
+    if (dot) dot.classList.toggle("is-offline", !online);
+  });
+  const card = $("#connectionCard");
+  if (card) card.classList.toggle("is-offline", !online);
+  if (announce && changed) toast(t(online ? "connectionRestoredNotice" : "connectionLostNotice"));
 }
+function appIsStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+function renderInstallState() {
+  if (appIsStandalone()) {
+    setHidden("#installApp", true);
+    setHidden("#installHint", true);
+    return;
+  }
+  setHidden("#installApp", !installPrompt);
+  setHidden("#installHint", Boolean(installPrompt));
+}
+async function promptInstall() {
+  if (!installPrompt) { renderInstallState(); return; }
+  const confirmed = await openDialog({
+    title: t("installPromptTitle"),
+    message: t("installPromptMessage"),
+    confirmText: t("installConfirm"),
+    cancelText: t("installLater")
+  });
+  if (!confirmed) return;
+  const prompt = installPrompt;
+  installPrompt = null;
+  try {
+    prompt.prompt();
+    const choice = await prompt.userChoice;
+    toast(choice && choice.outcome === "accepted" ? t("installAccepted") : t("installDismissed"));
+  } catch (error) {
+    console.warn("Install prompt failed:", error);
+    toast(t("installFailed"));
+  }
+  renderInstallState();
+}
+function showUpdateAvailable() {
+  setHidden("#updateApp", false);
+  if (updateNotified) return;
+  updateNotified = true;
+  toast(t("updateNotice"));
+}
+async function promptUpdate() {
+  const waiting = swRegistration && swRegistration.waiting;
+  if (!waiting) { setHidden("#updateApp", true); return; }
+  const confirmed = await openDialog({
+    title: t("updateTitle"),
+    message: t("updateMessage"),
+    details: [t("updateKeepsData")],
+    confirmText: t("updateConfirm"),
+    cancelText: t("updateLater")
+  });
+  if (!confirmed) return;
+  updateReloadPending = true;
+  waiting.postMessage({ type: "SKIP_WAITING" });
+  window.setTimeout(() => {
+    if (!updateReloadPending) return;
+    updateReloadPending = false;
+    toast(t("updateFailed"));
+  }, UPDATE_RELOAD_TIMEOUT);
+}
+async function registerServiceWorker() {
+  renderInstallState();
+  renderConnectionStatus();
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const registration = await navigator.serviceWorker.register("./service-worker.js", { scope: "./", updateViaCache: "none" });
+    swRegistration = registration;
+    if (registration.waiting && navigator.serviceWorker.controller) showUpdateAvailable();
+    registration.addEventListener("updatefound", () => {
+      const installing = registration.installing;
+      if (!installing) return;
+      installing.addEventListener("statechange", () => {
+        if (installing.state !== "installed" || !navigator.serviceWorker.controller) return;
+        swRegistration = registration;
+        showUpdateAvailable();
+      });
+    });
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!updateReloadPending) return;
+      updateReloadPending = false;
+      window.location.reload();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastUpdateCheck < UPDATE_CHECK_INTERVAL) return;
+      lastUpdateCheck = Date.now();
+      registration.update().catch(() => {});
+    });
+  } catch (error) {
+    console.warn("Service worker registration failed:", error);
+  }
+}
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  renderInstallState();
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  renderInstallState();
+  toast(t("installInstalled"));
+});
+window.addEventListener("online", () => renderConnectionStatus(true, true));
+window.addEventListener("offline", () => renderConnectionStatus(true, false));
 async function runStep(name, task) {
   try { await task(); }
   catch (error) { console.error(`[Optical Fit] Startup step "${name}" failed:`, error); }
@@ -638,6 +765,8 @@ async function init() {
   await runStep("events", bindEvents);
   await runStep("counts", updateCounts);
   await runStep("progress", renderSetupProgress);
+  await runStep("connection", () => renderConnectionStatus());
+  await runStep("install", renderInstallState);
   await runStep("serviceWorker", registerServiceWorker);
 }
 init();

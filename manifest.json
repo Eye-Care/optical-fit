@@ -3,7 +3,7 @@
   "name": "Optical Fit — Eyeglasses Compatibility",
   "short_name": "Optical Fit",
   "description": "Offline-first optical frame and prescription compatibility workspace.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "lang": "en",
@@ -15,7 +15,13 @@
       "src": "./assets/icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
