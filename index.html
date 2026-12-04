@@ -45,7 +45,8 @@
         <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span><span data-i18n="dashboard">Dashboard</span></button>
         <button class="nav-item" data-page="calculator"><span class="nav-icon">⌗</span><span data-i18n="calculator">Compatibility calculator</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
         <button class="nav-item" data-page="frames"><span class="nav-icon">◫</span><span data-i18n="frames">Frame inventory</span></button>
-        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
+        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span><span data-i18n="customers">Customers</span></button>
+        <button class="nav-item" data-page="prescriptions"><span class="nav-icon">℞</span><span data-i18n="prescriptions">Prescriptions</span></button>
         <button class="nav-item" data-page="materials"><span class="nav-icon">◈</span><span data-i18n="materials">Lens materials</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
         <button class="nav-item" data-page="assessments"><span class="nav-icon">▤</span><span data-i18n="assessments">Assessments</span><span class="nav-soon" data-i18n="soon">Soon</span></button>
       </nav>
@@ -103,9 +104,10 @@
             <div class="stat-foot" data-i18n="customerRecords">Customer records on this device</div>
           </article>
           <article class="stat-card">
-            <div class="stat-top"><span data-i18n="assessmentsRun">Assessments run</span><span class="stat-icon green">✓</span></div>
-            <div class="stat-number" id="assessmentCount">0</div>
-            <div class="stat-foot" data-i18n="savedAssessments">Saved compatibility assessments</div>
+            <div class="stat-top"><span data-i18n="prescriptionsSaved">Prescriptions</span><span class="stat-icon green">℞</span></div>
+            <div class="stat-number" id="prescriptionCount">0</div>
+            <div class="stat-foot" id="prescriptionFoot">No prescriptions recorded yet</div>
+            <button class="stat-link" type="button" data-page="prescriptions" data-i18n="viewPrescriptions">View prescriptions</button>
           </article>
           <article class="stat-card">
             <div class="stat-top"><span data-i18n="lensMaterials">Lens materials</span><span class="stat-icon amber">◈</span></div>
@@ -300,6 +302,445 @@
               <button class="primary-button" type="submit" data-i18n="saveFrame">Save frame</button>
             </div>
           </form>
+        </section>
+
+        <!-- Phase 3A — Customers -->
+        <section class="module-page" id="customersPage" hidden>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="customersEyebrow">CUSTOMERS</div>
+              <h1 id="customersHeading" tabindex="-1" data-i18n="customersTitle">Customers</h1>
+              <p class="muted" data-i18n="customersSub">Manage the people you dispense to.</p>
+            </div>
+            <div class="module-actions">
+              <button class="primary-button" type="button" id="addCustomerButton"><span aria-hidden="true">＋</span><span data-i18n="addCustomer">Add customer</span></button>
+            </div>
+          </div>
+
+          <div class="inventory-toolbar">
+            <label class="search-wrap" for="customerSearch"><span aria-hidden="true">⌕</span><input id="customerSearch" type="search" autocomplete="off" data-i18n-placeholder="searchCustomers" placeholder="Search name, reference, phone or email..." aria-label="Search customers" data-i18n-aria-label="searchCustomersLabel"></label>
+            <select id="customerFilter" aria-label="Filter customers" data-i18n-aria-label="customerFilterLabel">
+              <option value="active" data-i18n="activeCustomers">Active only</option>
+              <option value="all" data-i18n="allCustomers">All customers</option>
+              <option value="archived" data-i18n="archivedCustomers">Archived only</option>
+            </select>
+            <select id="customerSort" aria-label="Sort customers" data-i18n-aria-label="sortCustomerLabel">
+              <option value="newest" data-i18n="newestFirst">Newest first</option>
+              <option value="name" data-i18n="sortName">Name A→Z</option>
+              <option value="prescriptions" data-i18n="sortPrescriptions">Most prescriptions</option>
+            </select>
+          </div>
+
+          <div class="inventory-summary">
+            <span id="customerResults"></span>
+            <span data-i18n="customerListHint">Archived customers are hidden unless you ask for them.</span>
+          </div>
+
+          <div class="table-wrap" id="customersTableWrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="customerReferenceLabel">Reference</th>
+                  <th data-i18n="customerNameLabel">Name</th>
+                  <th data-i18n="customerPrescriptions">Prescriptions</th>
+                  <th data-i18n="lastPrescription">Last prescription</th>
+                  <th data-i18n="customerContact">Contact</th>
+                  <th data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="empty-state" id="emptyCustomers" hidden>
+            <div class="empty-illustration">♙</div>
+            <strong id="emptyCustomersTitle">No customers yet</strong>
+            <p id="emptyCustomersText">Add your first customer to start recording prescriptions.</p>
+            <button class="primary-button" type="button" id="emptyAddCustomer" data-i18n="addFirstCustomer">Add your first customer</button>
+          </div>
+        </section>
+
+        <!-- Phase 3A — Customer form -->
+        <section class="module-page" id="customerFormPage" hidden>
+          <button class="back-link" type="button" id="backToCustomers" data-i18n="backToCustomers">Back to customers</button>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="customerFormEyebrow">CUSTOMER DETAILS</div>
+              <h1 id="customerFormTitle" tabindex="-1">Add customer</h1>
+              <p class="muted" data-i18n="customerFormSub">Record the details you need to reach this customer.</p>
+            </div>
+          </div>
+
+          <form class="frame-form" id="customerForm" novalidate>
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">1</span>
+                <div><h2 data-i18n="customerIdentity">Identity</h2><p data-i18n="customerIdentitySub">Name, reference and contact details.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="customerName">Customer name *</span><input name="name" type="text" maxlength="80" autocomplete="off" aria-describedby="customerNameError"><small class="field-error" id="customerNameError" data-error="name" hidden></small></label>
+                <label><span data-i18n="customerReferenceLabel">Reference</span><input name="reference" type="text" readonly aria-readonly="true"><small class="field-note" data-i18n="customerReferenceLocked">Assigned automatically and never changes.</small></label>
+                <label><span data-i18n="customerPhone">Phone *</span><input name="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="off" aria-describedby="customerPhoneError"><small class="field-error" id="customerPhoneError" data-error="phone" hidden></small></label>
+                <label><span data-i18n="customerPhoneAlt">Alternate phone</span><input name="phoneAlt" type="tel" maxlength="20" inputmode="tel" autocomplete="off" aria-describedby="customerPhoneAltError"><small class="field-error" id="customerPhoneAltError" data-error="phoneAlt" hidden></small></label>
+                <label><span data-i18n="customerEmailLabel">Email</span><input name="email" type="email" maxlength="120" autocomplete="off" aria-describedby="customerEmailError"><small class="field-error" id="customerEmailError" data-error="email" hidden></small></label>
+              </div>
+              <div class="calculation-hint"><span aria-hidden="true">ⓘ</span><p data-i18n="phoneExactHint">Phone numbers are matched exactly — include the same country prefix every time.</p></div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">2</span>
+                <div><h2 data-i18n="customerOptional">Optional details</h2><p data-i18n="customerOptionalSub">Only fill what you know.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="customerDobLabel">Date of birth</span><input name="dateOfBirth" type="date" aria-describedby="customerDobError"><small class="field-error" id="customerDobError" data-error="dateOfBirth" hidden></small></label>
+                <label class="full-width"><span data-i18n="customerAddress">Address</span><textarea name="address" rows="3" maxlength="300" aria-describedby="customerAddressError"></textarea><small class="field-error" id="customerAddressError" data-error="address" hidden></small><small class="field-counter" data-counter="address">0 / 300</small></label>
+                <label class="full-width"><span data-i18n="customerNotesLabel">Notes</span><textarea name="notes" rows="3" maxlength="1000" aria-describedby="customerNotesError"></textarea><small class="field-error" id="customerNotesError" data-error="notes" hidden></small><small class="field-counter" data-counter="notes">0 / 1000</small></label>
+              </div>
+            </section>
+
+            <div class="form-actions">
+              <button class="secondary-button" type="button" id="cancelCustomerForm" data-i18n="cancel">Cancel</button>
+              <button class="primary-button" type="submit" data-i18n="saveCustomer">Save customer</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Phase 3A — Customer profile -->
+        <section class="module-page" id="customerProfilePage" hidden>
+          <button class="back-link" type="button" id="backToCustomerList" data-i18n="backToCustomers">Back to customers</button>
+          <div class="module-header profile-header">
+            <div>
+              <div class="eyebrow" data-i18n="customerProfileEyebrow">CUSTOMER</div>
+              <h1 id="customerProfileHeading" tabindex="-1"></h1>
+              <div class="profile-meta">
+                <span class="frame-code" id="customerProfileReference"></span>
+                <span class="profile-phone" id="customerProfilePhone"></span>
+                <span class="archived-tag" id="customerArchivedBadge" hidden data-i18n="archivedBadge">Archived</span>
+              </div>
+            </div>
+            <div class="module-actions">
+              <button class="secondary-button" type="button" id="editCustomer" data-i18n="editCustomer">Edit</button>
+              <button class="secondary-button" type="button" id="archiveCustomer" data-i18n="archiveCustomer">Archive</button>
+              <button class="secondary-button danger-outline" type="button" id="deleteCustomer" data-i18n="deleteCustomer">Delete</button>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <section class="panel">
+              <h2 class="profile-panel-title" data-i18n="customerContactSection">Contact</h2>
+              <p class="profile-text" id="profileContact"></p>
+            </section>
+            <section class="panel">
+              <h2 class="profile-panel-title" data-i18n="customerRecordSection">Record</h2>
+              <p class="profile-text" id="profileRecord"></p>
+            </section>
+            <section class="panel full-span">
+              <h2 class="profile-panel-title" data-i18n="customerNotesSection">Notes</h2>
+              <p class="profile-text" id="profileNotes"></p>
+            </section>
+
+            <!-- Phase 3B — customer prescriptions -->
+            <section class="panel full-span" id="customerPrescriptionsPanel">
+              <div class="panel-heading rx-panel-heading">
+                <div>
+                  <h2 class="profile-panel-title" data-i18n="customerPrescriptionsSection">Prescriptions</h2>
+                  <p class="profile-text rx-panel-meta" id="customerPrescriptionsSummary" hidden><span id="customerPrescriptionsCount"></span><span class="rx-dot" aria-hidden="true">·</span><span id="customerPrescriptionsLatest"></span></p>
+                </div>
+                <button class="primary-button" type="button" id="newPrescriptionFromProfile"><span aria-hidden="true">＋</span><span data-i18n="newPrescription">New prescription</span></button>
+              </div>
+              <p class="field-note" id="customerArchivedPrescriptionNote" hidden data-i18n="archivedCustomerNoNewPrescription">This customer is archived. Existing prescriptions stay available; new ones can be added after restoring the customer.</p>
+              <div class="table-wrap" id="customerPrescriptionsWrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="prescriptionReferenceLabel">Reference</th>
+                      <th data-i18n="prescriptionDate">Date</th>
+                      <th data-i18n="typeLabel">Type</th>
+                      <th data-i18n="prescriptionValues">Values</th>
+                      <th data-i18n="actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="customerPrescriptionsBody"></tbody>
+                </table>
+              </div>
+              <div class="empty-state empty-state-panel" id="emptyCustomerPrescriptions" hidden>
+                <strong data-i18n="noPrescriptions">No prescriptions yet</strong>
+                <p data-i18n="noPrescriptionsSub">Create the first prescription for this customer.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Phase 3B — Prescriptions list -->
+        <section class="module-page" id="prescriptionsPage" hidden>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="prescriptionsEyebrow">PRESCRIPTIONS</div>
+              <h1 id="prescriptionsHeading" tabindex="-1" data-i18n="prescriptionsTitle">Prescriptions</h1>
+              <p class="muted" data-i18n="prescriptionsSub">Every prescription recorded on this device.</p>
+            </div>
+            <div class="module-actions">
+              <button class="primary-button" type="button" id="addPrescriptionButton"><span aria-hidden="true">＋</span><span data-i18n="addPrescription">New prescription</span></button>
+            </div>
+          </div>
+
+          <div class="inventory-toolbar">
+            <label class="search-wrap" for="prescriptionSearch"><span aria-hidden="true">⌕</span><input id="prescriptionSearch" type="search" autocomplete="off" data-i18n-placeholder="searchPrescriptions" placeholder="Search reference, customer, date or type..." aria-label="Search prescriptions" data-i18n-aria-label="searchPrescriptionsLabel"></label>
+            <select id="prescriptionTypeFilter" aria-label="Filter by prescription type" data-i18n-aria-label="prescriptionFilterLabel">
+              <option value="" data-i18n="allTypes">All types</option>
+              <option value="single-vision" data-i18n="typeSingleVision">Single vision</option>
+              <option value="bifocal" data-i18n="typeBifocal">Bifocal</option>
+              <option value="progressive" data-i18n="typeProgressive">Progressive</option>
+              <option value="reading" data-i18n="typeReading">Reading</option>
+              <option value="other" data-i18n="typeOther">Other</option>
+              <option value="unspecified" data-i18n="typeUnspecified">Unspecified</option>
+            </select>
+            <select id="prescriptionSort" aria-label="Sort prescriptions" data-i18n-aria-label="sortPrescriptionLabel">
+              <option value="newest" data-i18n="newestFirst">Newest first</option>
+              <option value="oldest" data-i18n="oldestFirst">Oldest first</option>
+              <option value="reference" data-i18n="prescriptionReferenceLabel">Reference</option>
+            </select>
+          </div>
+
+          <div class="inventory-summary">
+            <span id="prescriptionResults"></span>
+            <span data-i18n="prescriptionListHint">A correction adds a revision; earlier revisions are kept.</span>
+          </div>
+
+          <div class="table-wrap" id="prescriptionsTableWrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="prescriptionReferenceLabel">Reference</th>
+                  <th data-i18n="prescriptionCustomer">Customer</th>
+                  <th data-i18n="prescriptionDate">Date</th>
+                  <th data-i18n="typeLabel">Type</th>
+                  <th data-i18n="revisionColumn">Revision</th>
+                  <th data-i18n="prescriptionValues">Values</th>
+                  <th data-i18n="actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="prescriptionsTableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="empty-state" id="emptyPrescriptions" hidden>
+            <div class="empty-illustration">℞</div>
+            <strong id="emptyPrescriptionsTitle">No prescriptions yet</strong>
+            <p id="emptyPrescriptionsText">Create a prescription from a customer profile.</p>
+          </div>
+        </section>
+
+        <!-- Phase 3B — Prescription form (create / correct) -->
+        <section class="module-page" id="prescriptionFormPage" hidden>
+          <button class="back-link" type="button" id="backFromPrescriptionForm" data-i18n="backToPrescriptions">Back to prescriptions</button>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="prescriptionFormEyebrow">PRESCRIPTION</div>
+              <h1 id="prescriptionFormTitle" tabindex="-1">New prescription</h1>
+              <p class="muted" id="prescriptionFormCustomer"></p>
+              <p class="rx-mode-label" id="prescriptionFormMode"></p>
+            </div>
+          </div>
+
+          <form class="frame-form" id="prescriptionForm" novalidate>
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">1</span>
+                <div><h2 data-i18n="prescriptionSection">Prescription details</h2><p data-i18n="prescriptionSectionSub">Date, type and prescriber as written.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="prescriptionCustomer">Customer *</span>
+                  <select name="customerId" data-field="customerId"></select>
+                  <small class="field-note" id="prescriptionCustomerLocked" hidden data-i18n="prescriptionCustomerLocked">The customer is fixed for this prescription.</small>
+                  <small class="field-error" data-error="customerId" hidden></small>
+                </label>
+                <label><span data-i18n="prescriptionDateLabel">Prescription date *</span><input name="date" data-field="date" type="date" autocomplete="off"><small class="field-error" data-error="date" hidden></small></label>
+                <label><span data-i18n="expiryLabel">Expiry date</span><input name="expiresOn" data-field="expiresOn" type="date" autocomplete="off"><small class="field-error" data-error="expiresOn" hidden></small></label>
+                <label><span data-i18n="typeLabel">Prescription type</span>
+                  <select name="type" data-field="type">
+                    <option value="single-vision" data-i18n="typeSingleVision">Single vision</option>
+                    <option value="bifocal" data-i18n="typeBifocal">Bifocal</option>
+                    <option value="progressive" data-i18n="typeProgressive">Progressive</option>
+                    <option value="reading" data-i18n="typeReading">Reading</option>
+                    <option value="other" data-i18n="typeOther">Other</option>
+                    <option value="unspecified" data-i18n="typeUnspecified">Unspecified</option>
+                  </select>
+                  <small class="field-error" data-error="type" hidden></small>
+                </label>
+                <label><span data-i18n="prescriberName">Prescriber name</span><input name="prescriberName" data-field="prescriber.name" type="text" maxlength="80" autocomplete="off"><small class="field-error" data-error="prescriber.name" hidden></small></label>
+                <label><span data-i18n="prescriberQualifications">Qualifications</span><input name="prescriberQualifications" data-field="prescriber.qualifications" type="text" maxlength="80" autocomplete="off"><small class="field-error" data-error="prescriber.qualifications" hidden></small></label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">2</span>
+                <div><h2><span data-i18n="eyeRight">Right eye</span> <span class="rx-eye-code" dir="ltr">OD</span></h2><p data-i18n="eyeSectionSub">Leave a field empty when it was not written on the prescription.</p></div>
+              </div>
+              <div class="form-grid rx-eye-grid">
+                <label><span data-i18n="sphere">Sphere (SPH)</span><span class="unit-input"><input name="odSph" data-field="od.sph" type="text" inputmode="decimal" autocomplete="off" placeholder="-2.25"><em>D</em></span><small class="field-error" data-error="od.sph" hidden></small></label>
+                <label><span data-i18n="cylinder">Cylinder (CYL)</span><span class="unit-input"><input name="odCyl" data-field="od.cyl" type="text" inputmode="decimal" autocomplete="off" placeholder="-0.75"><em>D</em></span><small class="field-error" data-error="od.cyl" hidden></small></label>
+                <label><span data-i18n="axis">Axis</span><span class="unit-input"><input name="odAxis" data-field="od.axis" type="text" inputmode="numeric" autocomplete="off" placeholder="90" disabled><em>°</em></span><small class="field-error" data-error="od.axis" hidden></small></label>
+                <label><span data-i18n="addition">Addition (ADD)</span><span class="unit-input"><input name="odAdd" data-field="od.add" type="text" inputmode="decimal" autocomplete="off" placeholder="+2.00"><em>D</em></span><small class="field-error" data-error="od.add" hidden></small></label>
+                <label><span data-i18n="prismHorizontal">Horizontal prism</span><span class="unit-input"><input name="odPrismH" data-field="od.prism.horizontal.magnitude" type="text" inputmode="decimal" autocomplete="off" placeholder="1.00"><em>Δ</em></span><small class="field-error" data-error="od.prism.horizontal.magnitude" hidden></small></label>
+                <label><span data-i18n="prismBaseHorizontal">Horizontal base</span>
+                  <select name="odPrismHBase" data-field="od.prism.horizontal.base" disabled>
+                    <option value="" data-i18n="noneOption">—</option>
+                    <option value="BI" data-i18n="baseBI">BI — base in</option>
+                    <option value="BO" data-i18n="baseBO">BO — base out</option>
+                  </select>
+                  <small class="field-error" data-error="od.prism.horizontal.base" hidden></small>
+                </label>
+                <label><span data-i18n="prismVertical">Vertical prism</span><span class="unit-input"><input name="odPrismV" data-field="od.prism.vertical.magnitude" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50"><em>Δ</em></span><small class="field-error" data-error="od.prism.vertical.magnitude" hidden></small></label>
+                <label><span data-i18n="prismBaseVertical">Vertical base</span>
+                  <select name="odPrismVBase" data-field="od.prism.vertical.base" disabled>
+                    <option value="" data-i18n="noneOption">—</option>
+                    <option value="BU" data-i18n="baseBU">BU — base up</option>
+                    <option value="BD" data-i18n="baseBD">BD — base down</option>
+                  </select>
+                  <small class="field-error" data-error="od.prism.vertical.base" hidden></small>
+                </label>
+                <label><span data-i18n="visualAcuity">Visual acuity</span><input name="odVa" data-field="od.va" type="text" maxlength="12" autocomplete="off" placeholder="6/6"><small class="field-error" data-error="od.va" hidden></small></label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">3</span>
+                <div><h2><span data-i18n="eyeLeft">Left eye</span> <span class="rx-eye-code" dir="ltr">OS</span></h2><p data-i18n="eyeSectionSub">Leave a field empty when it was not written on the prescription.</p></div>
+              </div>
+              <div class="form-grid rx-eye-grid">
+                <label><span data-i18n="sphere">Sphere (SPH)</span><span class="unit-input"><input name="osSph" data-field="os.sph" type="text" inputmode="decimal" autocomplete="off" placeholder="-2.25"><em>D</em></span><small class="field-error" data-error="os.sph" hidden></small></label>
+                <label><span data-i18n="cylinder">Cylinder (CYL)</span><span class="unit-input"><input name="osCyl" data-field="os.cyl" type="text" inputmode="decimal" autocomplete="off" placeholder="-0.75"><em>D</em></span><small class="field-error" data-error="os.cyl" hidden></small></label>
+                <label><span data-i18n="axis">Axis</span><span class="unit-input"><input name="osAxis" data-field="os.axis" type="text" inputmode="numeric" autocomplete="off" placeholder="90" disabled><em>°</em></span><small class="field-error" data-error="os.axis" hidden></small></label>
+                <label><span data-i18n="addition">Addition (ADD)</span><span class="unit-input"><input name="osAdd" data-field="os.add" type="text" inputmode="decimal" autocomplete="off" placeholder="+2.00"><em>D</em></span><small class="field-error" data-error="os.add" hidden></small></label>
+                <label><span data-i18n="prismHorizontal">Horizontal prism</span><span class="unit-input"><input name="osPrismH" data-field="os.prism.horizontal.magnitude" type="text" inputmode="decimal" autocomplete="off" placeholder="1.00"><em>Δ</em></span><small class="field-error" data-error="os.prism.horizontal.magnitude" hidden></small></label>
+                <label><span data-i18n="prismBaseHorizontal">Horizontal base</span>
+                  <select name="osPrismHBase" data-field="os.prism.horizontal.base" disabled>
+                    <option value="" data-i18n="noneOption">—</option>
+                    <option value="BI" data-i18n="baseBI">BI — base in</option>
+                    <option value="BO" data-i18n="baseBO">BO — base out</option>
+                  </select>
+                  <small class="field-error" data-error="os.prism.horizontal.base" hidden></small>
+                </label>
+                <label><span data-i18n="prismVertical">Vertical prism</span><span class="unit-input"><input name="osPrismV" data-field="os.prism.vertical.magnitude" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50"><em>Δ</em></span><small class="field-error" data-error="os.prism.vertical.magnitude" hidden></small></label>
+                <label><span data-i18n="prismBaseVertical">Vertical base</span>
+                  <select name="osPrismVBase" data-field="os.prism.vertical.base" disabled>
+                    <option value="" data-i18n="noneOption">—</option>
+                    <option value="BU" data-i18n="baseBU">BU — base up</option>
+                    <option value="BD" data-i18n="baseBD">BD — base down</option>
+                  </select>
+                  <small class="field-error" data-error="os.prism.vertical.base" hidden></small>
+                </label>
+                <label><span data-i18n="visualAcuity">Visual acuity</span><input name="osVa" data-field="os.va" type="text" maxlength="12" autocomplete="off" placeholder="6/6"><small class="field-error" data-error="os.va" hidden></small></label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">4</span>
+                <div><h2 data-i18n="pdSection">Pupillary distance</h2><p data-i18n="pdSectionSub">Monocular and binocular PD are stored separately; nothing is summed automatically.</p></div>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="pdMode">PD mode</span>
+                  <select name="pdMode" data-field="pd.mode">
+                    <option value="monocular" data-i18n="pdModeMonocular">Monocular (one value per eye)</option>
+                    <option value="binocular" data-i18n="pdModeBinocular">Binocular (one total value)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-grid">
+                <label><span data-i18n="pdDistanceRight">Distance PD — right</span><span class="unit-input"><input name="pdDistanceOd" data-field="pd.distance.od" type="text" inputmode="decimal" autocomplete="off"><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.distance.od" hidden></small></label>
+                <label><span data-i18n="pdDistanceLeft">Distance PD — left</span><span class="unit-input"><input name="pdDistanceOs" data-field="pd.distance.os" type="text" inputmode="decimal" autocomplete="off"><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.distance.os" hidden></small></label>
+                <label><span data-i18n="pdDistanceBinocular">Distance PD — binocular</span><span class="unit-input"><input name="pdDistanceBinocular" data-field="pd.distance.binocular" type="text" inputmode="decimal" autocomplete="off" disabled><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.distance.binocular" hidden></small></label>
+                <label><span data-i18n="pdNearRight">Near PD — right</span><span class="unit-input"><input name="pdNearOd" data-field="pd.near.od" type="text" inputmode="decimal" autocomplete="off"><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.near.od" hidden></small></label>
+                <label><span data-i18n="pdNearLeft">Near PD — left</span><span class="unit-input"><input name="pdNearOs" data-field="pd.near.os" type="text" inputmode="decimal" autocomplete="off"><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.near.os" hidden></small></label>
+                <label><span data-i18n="pdNearBinocular">Near PD — binocular</span><span class="unit-input"><input name="pdNearBinocular" data-field="pd.near.binocular" type="text" inputmode="decimal" autocomplete="off" disabled><em data-i18n="unitMm">mm</em></span><small class="field-error" data-error="pd.near.binocular" hidden></small></label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <div class="form-section-title">
+                <span class="section-number">5</span>
+                <div><h2 data-i18n="prescriptionNotesSection">Notes</h2><p data-i18n="prescriptionNotesSectionSub">Recorded as written. Nothing is interpreted.</p></div>
+              </div>
+              <div class="form-grid">
+                <label class="full-width"><span data-i18n="notes">Notes</span><textarea name="notes" data-field="notes" rows="3" maxlength="1000"></textarea><small class="field-error" data-error="notes" hidden></small><small class="field-counter" id="prescriptionNotesCounter">0 / 1000</small></label>
+                <label class="full-width" id="correctionNoteField" hidden><span data-i18n="correctionNote">Reason for this correction</span><textarea name="correctionNote" data-field="correctionNote" rows="2" maxlength="160" data-i18n-placeholder="correctionNotePlaceholder" placeholder="Optional: why was this prescription corrected?"></textarea><small class="field-note" data-i18n="correctionNoteHint">Stored with the revision history. Not part of the prescription.</small><small class="field-counter" id="correctionNoteCounter" hidden>0 / 160</small></label>
+              </div>
+            </section>
+
+            <div class="form-warning" id="prescriptionWarning" role="status" aria-live="polite" hidden></div>
+            <div class="form-warning rx-form-error" id="prescriptionFormError" role="alert" hidden></div>
+
+            <div class="form-actions">
+              <button class="secondary-button" type="button" id="cancelPrescriptionForm" data-i18n="cancel">Cancel</button>
+              <button class="primary-button" type="submit" data-i18n="savePrescription">Save prescription</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Phase 3B — Prescription detail -->
+        <section class="module-page" id="prescriptionViewPage" hidden>
+          <button class="back-link" type="button" id="backToCustomerFromPrescription" data-i18n="backToCustomerProfile">Back to customer</button>
+          <div class="module-header profile-header">
+            <div>
+              <div class="eyebrow" data-i18n="prescriptionViewEyebrow">PRESCRIPTION</div>
+              <h1 id="prescriptionViewHeading" tabindex="-1"></h1>
+              <div class="profile-meta">
+                <span id="prescriptionViewCustomer"></span>
+                <span class="revision-chip" id="prescriptionViewRevision" dir="ltr"></span>
+              </div>
+              <div class="profile-meta">
+                <span id="prescriptionViewDate"></span>
+                <span id="prescriptionViewType"></span>
+                <span id="prescriptionViewExpiry"></span>
+              </div>
+            </div>
+            <div class="module-actions">
+              <button class="secondary-button" type="button" id="viewRevisionHistory" data-i18n="viewRevisionHistory">Revision history</button>
+              <button class="primary-button" type="button" id="correctPrescription" data-i18n="correctPrescription">Correct</button>
+            </div>
+          </div>
+
+          <div class="profile-grid">
+            <section class="panel full-span">
+              <h2 class="profile-panel-title" data-i18n="prescriptionEyes">Prescription values</h2>
+              <div id="prescriptionEyesBlock"></div>
+            </section>
+            <section class="panel">
+              <h2 class="profile-panel-title" data-i18n="pdSection">Pupillary distance</h2>
+              <div id="prescriptionPdBlock"></div>
+            </section>
+            <section class="panel">
+              <h2 class="profile-panel-title" data-i18n="prescriberSection">Prescriber</h2>
+              <div id="prescriptionPrescriberBlock"></div>
+            </section>
+            <section class="panel full-span">
+              <h2 class="profile-panel-title" data-i18n="prescriptionNotesSection">Notes</h2>
+              <p class="profile-text" id="prescriptionNotesBlock"></p>
+            </section>
+            <section class="panel full-span">
+              <h2 class="profile-panel-title" data-i18n="derivedTitle">Calculated values</h2>
+              <div id="prescriptionDerivedBlock"></div>
+              <p class="rx-legend" id="prescriptionViewHistoryCount"></p>
+            </section>
+          </div>
+        </section>
+
+        <!-- Phase 3B — Revision history -->
+        <section class="module-page" id="prescriptionHistoryPage" hidden>
+          <button class="back-link" type="button" id="backToPrescriptionView" data-i18n="backToPrescription">Back to prescription</button>
+          <div class="module-header">
+            <div>
+              <div class="eyebrow" data-i18n="revisionHistoryEyebrow">REVISION HISTORY</div>
+              <h1 id="prescriptionHistoryHeading" tabindex="-1"></h1>
+              <p class="muted" id="prescriptionHistorySub"></p>
+            </div>
+          </div>
+          <div class="revision-list" id="prescriptionHistoryList"></div>
         </section>
       </section>
     </main>

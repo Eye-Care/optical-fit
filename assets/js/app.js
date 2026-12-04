@@ -1,5 +1,7 @@
 import { openDatabase, countRecords, getAllRecords, putRecord, addRecord, addRecords, deleteRecord, addBackup, saveSetting, getSetting } from "./database.js";
 import { translations } from "./i18n.js";
+import { activeCustomerCount, customerFormIsDirty, customerPageTitleKey, initCustomers, invalidateCustomerCache, openCustomerProfile, renderCustomerProfile, renderCustomers, resetCustomerFormBaseline } from "./customers.js";
+import { initPrescriptions, invalidatePrescriptionCache, openPrescriptionForm, prescriptionFormIsDirty, prescriptionPageTitleKey, renderPrescriptionDetail, renderPrescriptionHistory, renderPrescriptions, resetPrescriptionFormBaseline } from "./prescriptions.js";
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -10,7 +12,7 @@ const debounce = (fn, wait = 150) => { let timer = null; return (...args) => { w
 const normalizeCode = value => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 const formatMeasure = value => (Number.isFinite(Number(value)) && value !== null && value !== "" ? String(Number(value)) : "—");
 let language = "en", theme = "light", editingId = null, cachedFrames = [], currentPage = "dashboard";
-let stats = { frames: 0, customers: 0, assessments: 0, materials: 0 };
+let stats = { frames: 0, customers: 0, prescriptions: 0, assessments: 0, materials: 0 };
 const LANGUAGES = ["en", "ar"], THEMES = ["light", "dark"];
 const PREFERENCE_KEY = "optical-fit-preferences";
 const THEME_COLORS = { light: "#f5f7fb", dark: "#151823" };
@@ -37,6 +39,11 @@ function applyLanguage() {
   updatePageHeading();
   renderStats();
   renderFrames();
+  if (currentPage === "customers") renderCustomers();
+  else if (currentPage === "customer-profile") renderCustomerProfile();
+  else if (currentPage === "prescriptions") renderPrescriptions();
+  else if (currentPage === "prescription-view") renderPrescriptionDetail();
+  else if (currentPage === "prescription-history") renderPrescriptionHistory();
   renderConnectionStatus();
 }
 function applyTheme() {
@@ -90,13 +97,32 @@ function setSidebarOpen(open, returnFocus = false) {
   syncSidebarA11y();
   if (!open && returnFocus && wasOpen) $("#menuButton")?.focus();
 }
+const PAGE_HEADINGS = {
+  dashboard: "#dashboardHeading",
+  frames: "#framesHeading",
+  "frame-form": "#frameFormTitle",
+  customers: "#customersHeading",
+  "customer-form": "#customerFormTitle",
+  "customer-profile": "#customerProfileHeading",
+  prescriptions: "#prescriptionsHeading",
+  "prescription-form": "#prescriptionFormTitle",
+  "prescription-view": "#prescriptionViewHeading",
+  "prescription-history": "#prescriptionHistoryHeading"
+};
 function focusPageHeading() {
-  const heading = currentPage === "dashboard" ? $("#dashboardHeading") : currentPage === "frames" ? $("#framesHeading") : $("#frameFormTitle");
+  const heading = $(PAGE_HEADINGS[currentPage]);
   if (heading) heading.focus();
 }
 function pageTitleKey(page) {
   if (page === "frames") return "frames";
   if (page === "frame-form") return editingId ? "editFrame" : "addNewFrame";
+  if (page === "customers") return "customersTitle";
+  if (page === "customer-form") return customerPageTitleKey();
+  if (page === "customer-profile") return "customerProfileBreadcrumb";
+  if (page === "prescriptions") return "prescriptionsTitle";
+  if (page === "prescription-form") return prescriptionPageTitleKey();
+  if (page === "prescription-view") return "prescriptionViewBreadcrumb";
+  if (page === "prescription-history") return "revisionHistoryBreadcrumb";
   return "dashboard";
 }
 function updatePageHeading() {
@@ -106,9 +132,11 @@ function updatePageHeading() {
 function renderStats() {
   setText("#frameCount", stats.frames);
   setText("#customerCount", stats.customers);
+  setText("#prescriptionCount", stats.prescriptions);
   setText("#assessmentCount", stats.assessments);
   setText("#materialCount", stats.materials);
   setText("#materialFoot", stats.materials > 0 ? t("materialsAvailable") : t("catalogEmpty"));
+  setText("#prescriptionFoot", stats.prescriptions > 0 ? t("prescriptionsStored") : t("prescriptionsEmpty"));
 }
 const SETUP_CHECKS = {
   shell: () => Boolean($(".app-shell")),
@@ -144,13 +172,30 @@ function showPage(page) {
     setHidden("#framesPage", false); renderFrames();
   } else if (page === "frame-form") {
     setHidden("#frameFormPage", false);
+  } else if (page === "customers") {
+    setHidden("#customersPage", false); renderCustomers();
+  } else if (page === "customer-form") {
+    setHidden("#customerFormPage", false);
+  } else if (page === "customer-profile") {
+    setHidden("#customerProfilePage", false); renderCustomerProfile();
+  } else if (page === "prescriptions") {
+    setHidden("#prescriptionsPage", false); renderPrescriptions();
+  } else if (page === "prescription-form") {
+    setHidden("#prescriptionFormPage", false);
+  } else if (page === "prescription-view") {
+    setHidden("#prescriptionViewPage", false); renderPrescriptionDetail();
+  } else if (page === "prescription-history") {
+    setHidden("#prescriptionHistoryPage", false); renderPrescriptionHistory();
   } else {
     toast(t("pageComing")); showPage("dashboard"); return;
   }
   currentPage = page;
   updatePageHeading();
   $$(".nav-item[data-page]").forEach(el => {
-    const active = el.dataset.page === page || (page === "frame-form" && el.dataset.page === "frames");
+    const active = el.dataset.page === page
+      || (page === "frame-form" && el.dataset.page === "frames")
+      || (["customer-form", "customer-profile"].includes(page) && el.dataset.page === "customers")
+      || (["prescription-form", "prescription-view", "prescription-history"].includes(page) && el.dataset.page === "prescriptions");
     el.classList.toggle("active", active);
     if (active) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
   });
@@ -182,10 +227,10 @@ function uniqueCopyCode(code) {
 }
 async function updateCounts() {
   try {
-    const [frames,customers,assessments,materials] = await Promise.all([
-      countRecords("frames"),countRecords("customers"),countRecords("assessments"),countRecords("materials")
+    const [frames,customers,prescriptions,assessments,materials] = await Promise.all([
+      countRecords("frames"),activeCustomerCount(),countRecords("prescriptions"),countRecords("assessments"),countRecords("materials")
     ]);
-    stats = { frames, customers, assessments, materials };
+    stats = { frames, customers, prescriptions, assessments, materials };
     renderStats();
   } catch (error) { console.error(error); }
 }
@@ -412,7 +457,10 @@ function snapshotForm() {
   return JSON.stringify([...new FormData(form).entries()].map(([key, value]) => [key, String(value).trim()]));
 }
 function formIsDirty() {
-  return currentPage === "frame-form" && formBaseline !== null && snapshotForm() !== formBaseline;
+  if (currentPage === "frame-form" && formBaseline !== null && snapshotForm() !== formBaseline) return true;
+  if (currentPage === "customer-form") return customerFormIsDirty();
+  if (currentPage === "prescription-form") return prescriptionFormIsDirty();
+  return false;
 }
 function trapFocus(event, container) {
   if (!container) return;
@@ -457,15 +505,19 @@ function openDialog({ title, message = "", details = [], confirmText = "", cance
 }
 async function navigate(page) {
   if (formIsDirty()) {
+    const customerDraft = currentPage === "customer-form";
+    const prescriptionDraft = currentPage === "prescription-form";
     const discard = await openDialog({
       title: t("discardTitle"),
-      message: t("discardMessage"),
+      message: t(customerDraft ? "discardCustomerMessage" : prescriptionDraft ? "discardPrescriptionMessage" : "discardMessage"),
       confirmText: t("discardChanges"),
       cancelText: t("keepEditing"),
       tone: "danger"
     });
     if (!discard) return;
     formBaseline = null;
+    resetCustomerFormBaseline();
+    resetPrescriptionFormBaseline();
   }
   showPage(page);
 }
@@ -621,6 +673,30 @@ function bindEvents() {
     if (!formIsDirty()) return;
     event.preventDefault();
     event.returnValue = "";
+  });
+  initCustomers({
+    t,
+    fmt,
+    toast,
+    openDialog,
+    showPage,
+    navigate,
+    getLanguage: () => language,
+    refreshCounts: updateCounts,
+    openPrescriptionForm,
+    invalidatePrescriptionCache
+  });
+  initPrescriptions({
+    t,
+    fmt,
+    toast,
+    openDialog,
+    showPage,
+    navigate,
+    getLanguage: () => language,
+    refreshCounts: updateCounts,
+    openCustomer: id => openCustomerProfile(id),
+    invalidateCustomerCache
   });
 }
 const UPDATE_RELOAD_TIMEOUT = 8000;

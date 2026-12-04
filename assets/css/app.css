@@ -58,3 +58,61 @@ html.dialog-open{overflow:hidden}
 .app-hint{margin:0;padding:10px 11px;border:1px dashed var(--line);border-radius:10px;background:var(--surface-2);color:var(--muted);font-size:10px;line-height:1.6}
 .app-hint[hidden]{display:none}
 [dir="rtl"] .app-row{text-align:right}
+
+/* Phase 3A — Customers */
+.profile-header{align-items:flex-start}
+.profile-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:11px}
+.profile-phone{font-size:12px;color:var(--text)}
+.archived-tag{display:inline-block;margin-inline-start:7px;padding:2px 6px;border-radius:5px;background:var(--chip-amber-bg);color:var(--chip-amber-fg);font-size:9px;font-weight:700;letter-spacing:.4px;vertical-align:middle}
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.profile-grid .full-span{grid-column:1/-1}
+.profile-panel-title{margin:0 0 8px;font-size:12px;letter-spacing:-.1px}
+.profile-text{margin:0;font-size:11px;line-height:1.7;color:var(--muted);white-space:pre-line}
+.data-table tr.is-archived{opacity:.72}
+.field-error{display:block;margin-top:6px;color:var(--danger);font-size:10px;line-height:1.5}
+.field-error[hidden]{display:none}
+.field-note{display:block;margin-top:6px;color:var(--muted-2);font-size:9px}
+.field-counter{display:block;margin-top:5px;color:var(--muted-2);font-size:9px;text-align:end}
+.field-counter.is-near-limit{color:var(--chip-amber-fg)}
+.danger-outline{color:var(--danger);border-color:var(--danger)}
+@media(max-width:700px){.profile-grid{grid-template-columns:1fr}.profile-header{flex-direction:column;align-items:stretch}.profile-header .module-actions{width:100%}}
+
+/* Phase 3B — Prescriptions */
+.stat-link{display:inline-block;margin-top:9px;padding:0;border:0;background:none;color:var(--primary);font-size:10px;font-weight:600;cursor:pointer;text-align:start}
+.stat-link:hover{text-decoration:underline}
+.rx-panel-heading{margin-bottom:12px;gap:12px;flex-wrap:wrap}
+.rx-panel-meta{margin:4px 0 0}
+.rx-panel-heading .primary-button{flex-shrink:0}
+.rx-dot{margin:0 5px}
+.empty-state-panel{padding:22px 12px}
+.empty-state-panel p{margin-bottom:0}
+.rx-mode-label{margin:6px 0 0;font-size:11px;color:var(--primary)}
+.rx-eye-code{font-size:10px;color:var(--muted);letter-spacing:.5px}
+.rx-eye-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rx-table-wrap{min-height:0;margin-bottom:10px}
+.rx-values th[scope="row"]{text-align:start;background:var(--surface-2);color:var(--text);font-size:10px;text-transform:none;letter-spacing:0;padding:12px 14px}
+.rx-values td{font-variant-numeric:tabular-nums}
+.rx-legend{margin:8px 0 0;font-size:9px;line-height:1.7;color:var(--muted-2)}
+.rx-summary{font-variant-numeric:tabular-nums;color:var(--muted)}
+.revision-chip{display:inline-block;min-width:18px;padding:2px 6px;border-radius:5px;background:var(--primary-soft);color:var(--primary);font-size:9px;font-weight:700;text-align:center;vertical-align:middle}
+.unlinked-tag{display:inline-block;padding:2px 6px;border-radius:5px;background:var(--chip-amber-bg);color:var(--chip-amber-fg);font-size:9px;font-weight:700}
+.table-loading{padding:26px 14px;color:var(--muted);text-align:center;font-size:11px}
+.revision-list{display:grid;gap:14px}
+.revision-panel{padding:18px}
+.revision-panel.is-current{border-color:var(--primary)}
+.revision-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.revision-head strong{font-size:12px}
+.revision-time{font-size:10px;color:var(--muted)}
+.revision-tag{display:inline-block;margin-inline-start:7px;padding:2px 6px;border-radius:5px;background:var(--surface-2);color:var(--muted);font-size:9px}
+.revision-note{margin:0 0 12px;font-size:11px;color:var(--muted);line-height:1.6}
+.revision-actions{margin-top:12px}
+.derived-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.derived-list li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:11px;color:var(--muted);padding:8px 10px;border-radius:7px;background:var(--surface-2)}
+.derived-list strong{color:var(--text);font-size:10px}
+.rx-form-error{background:var(--surface-2);color:var(--danger);font-weight:600}
+.is-expired{color:var(--danger)}
+.form-grid label[hidden],.field-note[hidden],.field-counter[hidden]{display:none!important}
+@media(max-width:1050px){.rx-eye-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.rx-eye-grid{grid-template-columns:1fr}}
+/* Phase 3B — author display rules (buttons, labels, panels) must not outrank [hidden] */
+#pageContent [hidden]{display:none!important}

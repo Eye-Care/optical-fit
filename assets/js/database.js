@@ -73,21 +73,81 @@ async function withTransaction(storeNames, mode, work) {
 
     let result;
     let settled = false;
-    const fail = error => {
+    /* A transaction that ends on its own (error or abort) has nothing left to
+       roll back. */
+    const failTransaction = error => {
       if (settled) return;
       settled = true;
       reject(error || new Error("The database transaction failed."));
     };
+    /* `fail` is the caller-visible abort: it rolls back the transaction, so a
+       rejected step can never leave a partial write behind. */
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      try { tx.abort(); } catch (abortError) { /* already finished */ }
+      reject(error || new Error("The database transaction failed."));
+    };
 
     tx.oncomplete = () => { if (!settled) { settled = true; resolve(result); } };
-    tx.onerror = () => fail(tx.error);
-    tx.onabort = () => fail(tx.error);
+    tx.onerror = () => failTransaction(tx.error);
+    tx.onabort = () => failTransaction(tx.error);
 
-    try { work(tx, value => { result = value; }); }
+    try { work(tx, value => { result = value; }, fail); }
     catch (error) {
-      try { tx.abort(); } catch (abortError) { /* already aborted */ }
       fail(error);
     }
+  });
+}
+
+/** Raised when a revision precondition does not hold. The transaction that
+ * detected it has already been aborted, so nothing was written. */
+export class RevisionConflict extends Error {
+  constructor(reason, { id = null, expectedRevision = null, actualRevision = null } = {}) {
+    super(reason === "missing"
+      ? "The record no longer exists."
+      : "The record was saved as a newer revision in another session.");
+    this.name = "RevisionConflict";
+    this.reason = reason;
+    this.id = id;
+    this.expectedRevision = expectedRevision;
+    this.actualRevision = actualRevision;
+  }
+}
+
+/**
+ * Reads a record, verifies its revision and writes the revised record — all in
+ * one readwrite transaction on one store. A stale `expectedRevision` aborts
+ * before anything is written, and an abort rolls back to the previous bytes.
+ * `revise` is pure: it receives the stored record and returns the next one.
+ */
+export async function reviseRecord(storeName, id, expectedRevision, revise) {
+  return withTransaction(storeName, "readwrite", (tx, set, fail) => {
+    const store = tx.objectStore(storeName);
+    const read = store.get(id);
+    read.onerror = () => fail(read.error);
+    read.onsuccess = () => {
+      const current = read.result;
+      if (!current) {
+        fail(new RevisionConflict("missing", { id, expectedRevision }));
+        return;
+      }
+      const actualRevision = Number(current.revision ?? 1);
+      if (actualRevision !== Number(expectedRevision)) {
+        fail(new RevisionConflict("stale", { id, expectedRevision, actualRevision }));
+        return;
+      }
+      let next;
+      try { next = revise(current); }
+      catch (error) { fail(error); return; }
+      if (!next || typeof next !== "object") {
+        fail(new Error("The revision produced no record."));
+        return;
+      }
+      const write = store.put(next);
+      write.onerror = () => fail(write.error);
+      write.onsuccess = () => set(next);
+    };
   });
 }
 

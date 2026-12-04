@@ -3,7 +3,7 @@
  * shell / offline fallback; static assets are stale-while-revalidate. A new worker
  * never activates on its own - the page asks the user and posts SKIP_WAITING. */
 
-const VERSION = "v6";
+const VERSION = "v8";
 const CACHE_PREFIX = "optical-fit-";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${VERSION}`;
@@ -17,8 +17,12 @@ const SHELL_ASSETS = [
   "./manifest.json",
   "./assets/css/app.css",
   "./assets/js/app.js",
+  "./assets/js/customers.js",
   "./assets/js/database.js",
   "./assets/js/i18n.js",
+  "./assets/js/validators.js",
+  "./assets/js/prescription-rules.js",
+  "./assets/js/prescriptions.js",
   "./assets/icons/icon.svg",
   "./assets/icons/icon-maskable.svg",
   "./assets/fonts/dm-sans-latin.woff2",
